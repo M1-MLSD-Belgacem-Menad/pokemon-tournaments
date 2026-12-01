@@ -8,8 +8,8 @@ L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur)
 |---|---|
 | Membres | Menad Acheraiou, Belgacem Smaali (Master 1 MLSD, Programmation distribuée) |
 | Dépôt GitHub | https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments |
-| Version rendue | [`v1.0.1`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.1) |
-| Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.1` |
+| Version rendue | [`v1.0.2`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.2) : la v1.0.1, vérifiée sur Compose, minikube et GKE, plus des retouches d'affichage (décimales à la française, textes) |
+| Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.2` |
 | Documentation | [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md), [architecture](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/02-architecture.md), [apprentissage](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/07-apprentissage.md) |
 
 Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur preuve dans le tableau de la section 11.
@@ -88,7 +88,7 @@ Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 
 ![Schéma 3 : pipeline GitHub Actions](schemas/3-ci-cd.png)
 
 - **lint** : ruff (contrôle et format), `kubectl kustomize`, Trivy sur les manifestes rendus, `terraform fmt` et `validate`.
-- **test** : matrice sur les quatre services, avec un service container MySQL 8.4 jetable. **225 tests** (111 `tournament-service`, 23 `user-service`, 39 scraper, 52 frontend), comptés sur la version `v1.0.1`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
+- **test** : matrice sur les quatre services, avec un service container MySQL 8.4 jetable. **226 tests** (111 `tournament-service`, 23 `user-service`, 39 scraper, 53 frontend), comptés sur la version `v1.0.2`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
 - **deploy** : un cluster kind jetable reçoit `k8s/` et le contrôleur ingress-nginx, puis `k8s/smoke-test.sh` vérifie le tout.
 - **publish**, au tag `v*` seulement et avec `needs: [lint, test, deploy]` : `buildx` et QEMU construisent des images multi-architecture `amd64` et `arm64`, publiées sur Docker Hub.
 - **Dockerfiles** : `python:3.12-slim`, `uv sync --frozen` (installation reproductible d'après `uv.lock`), `USER nobody`.
