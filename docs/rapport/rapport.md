@@ -12,8 +12,8 @@
 
 1. **Tournois réels** : un scraper récupère chaque jour les tournois VGC (doubles, règlement en vigueur) de play.limitlesstcg.com. Il enregistre tous les joueurs, leurs équipes et tous les matchs. Le site affiche le top 16 avec les équipes complètes : objets, talents, attaques, types, statistiques et sprites. Les drapeaux des joueurs sont affichés à côté de leur nom.
 2. **Espace utilisateur** : inscription, connexion (jeton JWT dans un cookie `HttpOnly`), saisie d'un tournoi local au niveau « vainqueur seul » ou « top 16 ».
-3. **Créateur d'équipes** : seuls les Pokémon joués dans le format courant sont proposés. Pour chaque Pokémon et chaque paire, le site affiche le winrate calculé sur tous les matchs enregistrés, avec les matchups les plus fréquents. L'utilisateur peut enregistrer son équipe. Chaque winrate est affiché avec son intervalle de confiance et un badge « peu de données » quand il repose sur moins de 30 matchs. Le créateur propose les trois Pokémon qui complètent le mieux l'équipe, avec la raison de chaque proposition.
-4. **Conseils d'équipe et prédiction de matchs** : le créateur propose les Pokémon les plus souvent associés à ceux déjà choisis. Un modèle de régression logistique, réentraîné chaque jour à 7 h par un CronJob, mesure ce que la composition apporte à niveau de joueur égal (page Face-à-face). Il est évalué sur les tournois les plus récents, contre une prédiction à 50 % et contre le niveau des joueurs seul.
+3. **Créateur d'équipes** : seuls les Pokémon joués dans le format courant sont proposés. Pour chaque Pokémon et chaque paire, le site affiche le winrate calculé sur tous les matchs enregistrés, avec les matchups les plus fréquents. L'utilisateur peut enregistrer son équipe. Chaque winrate est affiché avec son intervalle de confiance et un badge « peu de données » quand il repose sur moins de 30 matchs. Le créateur propose les trois Pokémon les plus souvent associés à ceux déjà choisis, avec la raison de chaque proposition.
+4. **Prédiction de matchs** : un modèle de régression logistique, réentraîné chaque jour à 7 h par un CronJob, mesure ce que la composition apporte à niveau de joueur égal (page Face-à-face). Il est évalué sur les tournois les plus récents, contre une prédiction à 50 % et contre le niveau des joueurs seul.
 
 ## 2. Paliers du sujet
 
@@ -26,7 +26,7 @@ La grille du sujet monte par paliers de 10 à 20. Le tableau dit, pour chacun, c
 | 14 | Un deuxième service relié | Le frontend appelle les deux API ; le scraper envoie les tournois au `tournament-service` par gRPC ; le `tournament-service` vérifie les jetons émis par le `user-service` | `services/frontend/app/main.py`, `services/tournament-service/app/tournament.proto` |
 | 16 | Une base de données | MySQL 8.4 avec volume persistant, un schéma et un compte par service, migrations SQL numérotées | `k8s/mysql/`, `services/*/migrations/` |
 | 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, conteneurs non-root, Trivy, jeton interne, limite de débit, registre Docker Hub sécurisé, permissions minimales de la CI (détail plus bas) ; mTLS non fait (justifié plus bas) | `k8s/rbac.yaml`, `k8s/network-policies.yaml`, `k8s/smoke-test.sh`, captures `docker_2fa.png` et `docker_jetons.png` |
-| 20 | Cloud | Cluster GKE créé par Terraform, mêmes manifestes que minikube, smoke test 19/19 vert | `infra/gke/`, section « Déploiement sur GKE » plus bas, captures `gke-*.png` |
+| 20 | Cloud | Cluster GKE créé par Terraform, mêmes manifestes que minikube, smoke test 19/19 vert le 18 novembre (version 0.8.0) ; le script actuel fait 27 vérifications | `infra/gke/`, section « Déploiement sur GKE » plus bas, captures `gke-*.png` |
 | Bonus | gRPC | Appel `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat typé dans un fichier `.proto` | `services/tournament-service/app/grpc_server.py` |
 
 ### Palier 18 : ce qui est en place
@@ -38,7 +38,7 @@ La grille du sujet monte par paliers de 10 à 20. Le tableau dit, pour chacun, c
 | HTTPS | Ingress en TLS, le HTTP est redirigé (308). Le certificat est auto-signé | smoke test |
 | Pod Security | Profil `restricted` sur le namespace : pas de root, pas d'élévation de privilèges, profil seccomp obligatoire | `k8s/namespace.yaml` |
 | Conteneurs | Utilisateur `nobody` (MySQL : `mysql`), système de fichiers en lecture seule, requêtes et limites de CPU et de mémoire | manifestes `k8s/`, smoke test |
-| Trivy | Dans la CI : manifestes rendus sans alerte HIGH ou CRITICAL, images sans faille HIGH ou CRITICAL qui a un correctif | `.github/workflows/ci.yml` |
+| Trivy | Dans la CI : manifestes rendus sans alerte HIGH ou CRITICAL ; images sans faille HIGH ou CRITICAL qui a un correctif (bloquant au tag de version) | `.github/workflows/ci.yml` |
 | Jeton interne | Les routes `/internal/*` du `tournament-service` exigent l'en-tête `X-Internal-Token` (variable `INTERNAL_TOKEN`, dans un Secret), en plus de l'Ingress qui ne les expose pas. L'appel gRPC `Import` exige le même jeton, en métadonnée `x-internal-token` (réponse `UNAUTHENTICATED` sinon), en plus de la NetworkPolicy | `services/tournament-service/app/auth.py`, tests |
 | Limite de débit | `/api/auth/login` et la page `/login` du frontend (dont le formulaire appelle le même service) partagent une limite de 20 requêtes par minute et par adresse IP, avec une rafale de 20 de plus ; ensuite l'Ingress répond 503 | `k8s/ingress.yaml` (Ingress `gateway-auth`), smoke test (rafale sur les deux chemins, au moins une réponse refusée sur chacun) |
 | Registre Docker Hub | Double authentification (2FA) activée sur le compte, et un seul jeton d'accès, `github-ci`, limité à « Repo Read & Write », qui expire le 1er mars 2027. La valeur du jeton n'est pas affichée | captures `docker_2fa.png` et `docker_jetons.png` |
@@ -48,7 +48,7 @@ La grille du sujet monte par paliers de 10 à 20. Le tableau dit, pour chacun, c
 
 ![Jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
 
-**mTLS non fait.** Le sujet demande RBAC et au moins une autre mesure ; nous en avons plusieurs (HTTPS, outil de contrôle, registre sécurisé). Le chiffrement mutuel entre services demande un service mesh comme Istio ou Linkerd. Chacun ajoute un proxy à chaque pod et un plan de contrôle, ce qui pèse sur la mémoire d'un minikube de 8 Go déjà occupé par MySQL, les quatre services et le contrôleur Ingress. Nous l'avons remplacé par des NetworkPolicy en refus par défaut (seuls les chemins utiles sont ouverts) et par le jeton interne. Le trafic interne, y compris gRPC, reste donc en clair dans le cluster.
+**mTLS non fait.** Le sujet demande RBAC et au moins une autre mesure ; nous en avons plusieurs (HTTPS, outil de contrôle, registre sécurisé). Le chiffrement mutuel entre services demande un service mesh comme Istio ou Linkerd. Chacun ajoute un proxy à chaque pod et un plan de contrôle, ce qui pèse sur la mémoire d'un minikube de 4 Go (sur une machine de 8 Go) déjà occupé par MySQL, les quatre services et le contrôleur Ingress. Nous l'avons remplacé par des NetworkPolicy en refus par défaut (seuls les chemins utiles sont ouverts) et par le jeton interne. Le trafic interne, y compris gRPC, reste donc en clair dans le cluster.
 
 ## 3. Architecture
 
@@ -72,10 +72,14 @@ La grille du sujet monte par paliers de 10 à 20. Le tableau dit, pour chacun, c
    │ scraper     │   │ MySQL               │
    │ (CronJob)   │   │ tournament_db       │
    └─────────────┘   │ user_db             │
-                     └─────────────────────┘
+   ┌─────────────┐   │                     │
+   │ entrainement│──►│                     │
+   │ (CronJob)   │   └─────────────────────┘
+   └─────────────┘
 ```
 
 - **Un service, une base** : chaque service a son schéma et un compte MySQL limité à celui-ci. Le scraper n'écrit jamais en base, il passe par le `tournament-service`.
+- **Entraînement hors du service web** : le CronJob `entrainement` (7 h) calcule le modèle de matchs et les archétypes, et les écrit dans `tournament_db`.
 - **Scraping hors du service web** : CronJob quotidien (6 h, heure de Paris). L'import est idempotent (même tournoi = rien n'est écrit) et se fait en une transaction.
 - **Enrichissement** : types, statistiques de base, sprites et détails des attaques viennent de PokéAPI. La base sert de cache : un nom déjà enrichi n'est plus redemandé.
 - **Frontend sans logique métier** : il affiche ce que renvoient les API ; les winrates sont calculés en SQL par le `tournament-service`.
@@ -94,62 +98,50 @@ Le [README](../../README.md) donne toutes les commandes. En résumé :
 
 ## 5. Captures d'écran
 
-Les pages ci-dessous sont celles de la version rendue (thème clair, avec un thème sombre au choix). Les données viennent des tournois récupérés par le scraper.
+Les pages ci-dessous viennent de la version rendue, vues dans le thème sombre (le thème suit celui du système, un bouton permet de le changer). Elles ont été prises le 1er décembre sur un minikube alimenté par le scraper (9 tournois, 283 participations).
 
 ### Liste des tournois
 
-La page affiche le nombre de tournois, de participations et de formats, puis la liste du plus récent au plus ancien (ici sur GKE, thème sombre).
+La page affiche le nombre de tournois, de participations et de formats, puis la liste du plus récent au plus ancien.
 
-![Liste des tournois sur GKE](gke-liste.png)
-
-![Liste des tournois](design-liste-light.png)
+![Liste des tournois](app-liste.png)
 
 ### Détail d'un tournoi : top 16, équipes, sprites et drapeaux
 
-Chaque ligne du top 16 montre le joueur, son pays, son bilan et les sprites de son équipe. Un clic ouvre l'équipe complète : objet, talent, types et attaques (type, catégorie, puissance), d'après PokéAPI.
+Le podium montre l'équipe complète des trois premiers (objets compris) ; chaque ligne suivante montre le joueur, son pays, son bilan et les sprites de son équipe, et un clic ouvre le détail : talent, types et attaques d'après PokéAPI.
 
-![Tournoi avec le premier joueur ouvert](design-tournoi-ouvert-light.png)
-
-![Tournoi, vue d'ensemble](design-tournoi-light.png)
-
-![Tournoi sur un écran de téléphone](design-tournoi-mobile-light.png)
+![Détail d'un tournoi](app-tournoi.png)
 
 ![Tournoi sur GKE](gke-tournoi.png)
 
 ### Fiche d'un Pokémon
 
-Part des équipes qui l'alignent, winrate, attaques, objets, talents et coéquipiers les plus joués dans le format.
+Part des équipes qui l'alignent, winrate avec son intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués dans le format.
 
-![Fiche d'un Pokémon](design-fiche-light.png)
+![Fiche d'un Pokémon](app-fiche.png)
 
 ### Saisie d'un tournoi local
 
-Après connexion, l'utilisateur saisit un tournoi : « vainqueur seul » (une ligne) ou classement jusqu'au top 16. Le service refuse un format qui n'existe pas encore et un Pokémon inconnu, et le champ Pokémon propose la liste des Pokémon déjà connus.
+Après connexion, l'utilisateur saisit un tournoi : « vainqueur seul » (une ligne) ou classement jusqu'au top 16. Le format se choisit dans une liste, et les champs Pokémon proposent les Pokémon déjà connus ; le service refuse un format ou un Pokémon inconnu.
 
-![Saisie d'un tournoi local](design-saisie-light.png)
+![Saisie d'un tournoi local](app-saisie.png)
 
 ### Créateur d'équipe
 
-Jusqu'à six Pokémon parmi ceux du format : statistiques de base, winrate de chaque Pokémon avec ses matchups les plus fréquents, winrate de chaque paire, et enregistrement de l'équipe.
+Avec Incineroar et Rillaboom choisis, le créateur propose trois Pokémon à ajouter (avec la raison de chaque proposition et le winrate de la paire), les équipes de tournoi les plus proches, puis les statistiques de base et les winrates (plus bas sur la page).
 
-![Créateur d'équipe, thème clair](design-builder-light.png)
-
-![Créateur d'équipe, thème sombre](design-builder-dark.png)
+![Créateur d'équipe avec ses suggestions](app-createur.png)
 
 ![Créateur d'équipe sur GKE](gke-createur.png)
 
-### Suggestions, fiabilité et Face-à-face
-
-Voir la section 8.
-
-![Fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
+La page Face-à-face et la fiabilité des winrates sont décrites section 8 : leurs captures datent du 10 novembre (92 tournois), car la base de ce minikube de capture est trop petite pour entraîner le modèle.
 
 ### Déploiement sur GKE
 
 Le 18 novembre 2026, nous avons déployé la version 0.8.0 sur Google Kubernetes Engine avec Terraform (`infra/gke/`, projet `pokemon-tournaments`, zone `europe-west1-b`), puis installé ingress-nginx et appliqué les mêmes manifestes que sur minikube (`kubectl apply -k k8s/`).
 
 - **3 nœuds `e2-medium`** : avec 2 nœuds, les pods système de GKE laissent trop peu de CPU et des pods restent en `Pending`.
-- **Smoke test** `k8s/smoke-test.sh` : 19 vérifications sur 19 réussies (pods prêts, gateway en HTTPS, `/internal/` fermé, NetworkPolicy, droits des comptes de service, utilisateur non-root).
+- **Smoke test** `k8s/smoke-test.sh` : 19 vérifications sur 19 réussies (le script actuel en fait 27) (pods prêts, gateway en HTTPS, `/internal/` fermé, NetworkPolicy, droits des comptes de service, utilisateur non-root).
 - **Capture `gke-cluster.png`** : les trois nœuds, l'équilibreur de charge d'ingress-nginx avec son adresse publique, les pods, services, Ingress et CronJob du namespace `pokemon`, puis un `curl` sur cette adresse publique qui répond 200.
 
 ![Cluster GKE : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
@@ -159,14 +151,14 @@ Le 18 novembre 2026, nous avons déployé la version 0.8.0 sur Google Kubernetes
 
 ### Minikube : vérifications de sécurité
 
-Vérifiées sur minikube le 15 octobre (commandes du README), avec la version de l'époque ; le smoke test les rejoue aujourd'hui.
+Vérifiées sur minikube le 15 octobre (commandes du README), avec la version de l'époque ; le smoke test rejoue la plupart d'entre elles aujourd'hui (réseau, `/internal/`, redirection HTTPS, lecture des secrets par les comptes de service), mais pas la persistance après suppression du pod MySQL.
 
 | Vérification | Résultat |
 |---|---|
 | Le frontend joint MySQL (3306) | Refusé : `TimeoutError` |
 | Le `tournament-service` joint MySQL | Autorisé |
 | Le frontend joint le port gRPC du `tournament-service` (50051) | Refusé : `TimeoutError` |
-| `kubectl auth can-i` pour les comptes de service du frontend et du `tournament-service` | `no` |
+| `kubectl auth can-i` (secrets et pods) pour les comptes de service du frontend et du `tournament-service` | `no` (le smoke test vérifie la lecture des secrets pour les quatre comptes) |
 | `POST https://pokemon.local/internal/import` | 404 |
 | `http://pokemon.local/` | Redirigé vers HTTPS (308) |
 | Suppression du pod MySQL | 25 tournois avant, 25 après |
@@ -180,8 +172,8 @@ Vérifiées sur minikube le 15 octobre (commandes du README), avec la version de
   - tests des quatre services, sur une vraie base MySQL jetable ;
   - construction des quatre images, scannées par Trivy (aucune faille HIGH ou CRITICAL qui a un correctif) ;
   - déploiement complet sur un cluster kind jetable, vérifié par `k8s/smoke-test.sh` (gateway en HTTPS, `/internal/` fermé, NetworkPolicy, droits des comptes de service, conteneurs non-root, Pod Security).
-- **224 tests** : 111 pour le `tournament-service`, 23 pour le `user-service`, 38 pour le scraper, 52 pour le frontend (comptés avec `pytest --collect-only` sur la branche de sécurité, puis tous passés sur une base MySQL de test). Le scraper n'appelle jamais les vrais sites pendant les tests : il utilise des réponses enregistrées de Limitless et de PokéAPI.
-- **Une PR par étape**, liée à son issue, relue (revue de code) avant fusion.
+- **224 tests** : 111 pour le `tournament-service`, 23 pour le `user-service`, 38 pour le scraper, 52 pour le frontend (comptés sur la version v1.0.0, tous passés sur une base MySQL de test). Le scraper n'appelle jamais les vrais sites pendant les tests : il utilise des réponses enregistrées de Limitless et de PokéAPI.
+- **Une branche et une PR par tâche**, CI verte avant fusion.
 - **Vérification « comme le correcteur »** : clone propre, tests verts, `docker compose up --build`, import d'un tournoi par gRPC, pages, inscription et connexion vérifiées (cases cochées dans [`docs/05-checklist-conformite.md`](../05-checklist-conformite.md)).
 
 ## 7. Choix et limites
@@ -202,10 +194,10 @@ Méthode complète, formules et limites : [`docs/07-apprentissage.md`](../07-app
 
 L'objectif est de **conseiller le joueur pendant qu'il construit son équipe**. La prédiction des matchs ne sert qu'à retirer un biais : un Pokémon choisi par de bons joueurs gagne souvent grâce à eux.
 
-- **Données** : les matchs des tournois scrapés dont les deux équipes sont connues. Au 10 novembre, la base minikube (24 tournois) était trop petite pour un modèle. Un téléchargement ponctuel de 94 tournois récents a donné 7 879 matchs utilisables au format courant.
+- **Données** : les matchs des tournois scrapés dont les deux équipes sont connues. Au 10 novembre, la base minikube (24 tournois) était trop petite pour un modèle. Un téléchargement ponctuel de 94 tournois récents (dont 92 au format M-C) a donné 7 879 matchs utilisables en M-C.
 - **Winrates fiables** : intervalle de Wilson à 95 %, winrate lissé par un prior Beta(5, 5) pour les classements, badge « peu de données » sous 30 matchs. Un 2-0 n'est plus présenté comme « 100 % » sans nuance : il s'affiche « 34–100 % · peu de données ».
-- **Suggestions du créateur** : les Pokémon les plus souvent associés, dans les équipes du format, à ceux déjà choisis (co-occurrence lissée, classement de type Bayes naïf). Évaluation : sur les 501 équipes des 18 tournois les plus récents, on cache un Pokémon et on regarde s'il est dans les trois suggestions. C'est le cas dans **53 %** des cas, contre 25 % pour les Pokémon les plus populaires et 16 % pour la première version, fondée sur le winrate des paires. Le winrate de chaque paire reste affiché, avec son intervalle, à titre indicatif.
-- **Équipes proches** : à partir de deux Pokémon choisis, les 25 équipes de tournoi les plus proches de la tienne (similarité de Jaccard au carré) votent pour leurs autres Pokémon. Le créateur affiche aussi ces équipes.
+- **Suggestions du créateur** : les Pokémon les plus souvent associés, dans les équipes du format, à ceux déjà choisis (co-occurrence lissée, classement de type Bayes naïf). Évaluation : sur les 501 équipes des 18 tournois les plus récents, on cache un Pokémon et on regarde s'il est dans les trois suggestions. Il y figure dans **53 %** des cas, contre 25 % pour les Pokémon les plus populaires et 16 % pour la première version, fondée sur le winrate des paires. Le winrate de chaque paire reste affiché, avec son intervalle, à titre indicatif.
+- **Équipes proches** : à partir de deux Pokémon choisis, les 25 équipes de tournoi les plus proches de l'équipe en cours (similarité de Jaccard au carré) votent pour leurs autres Pokémon. Le créateur affiche aussi ces équipes.
 - **Archétypes** : les équipes du format sont regroupées en 12 familles par k-means sphérique, recalculées par le CronJob `entrainement`. Le créateur dit à quelle famille ressemble l'équipe en cours, avec son winrate et sa part du format (voir `docs/07-apprentissage.md`, section 6). Les familles bougent avec la méta : environ 7 sur 12 sont stables d'une moitié des données à l'autre.
 - **Modèle de matchs en deux étages** : le niveau des joueurs (Elo suivi d'un tournoi à l'autre) en décalage fixe, puis un poids par Pokémon appris par régression logistique L2 sans constante, écrite avec NumPy et SciPy. Un poids mesure donc l'apport du Pokémon à niveau égal. Une fuite de données a été trouvée et corrigée : dans le top cut, l'ordre des matchs suivait l'identifiant des joueurs et non le tableau.
 - **Évaluation chronologique** (20 % de tournois les plus récents en test, 1 087 matchs) :
@@ -224,10 +216,12 @@ L'objectif est de **conseiller le joueur pendant qu'il construit son équipe**. 
 
 ![Créateur : Pokémon à ajouter et fiabilité des winrates](ml-createur-suggestions.png)
 
+![Fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
+
 ![Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
 - **Limites** : les suggestions suivent la méta (ce que les joueurs associent, pas ce qui gagne plus), faute d'effet mesurable des équipes. Le niveau des joueurs est approximatif pour les nouveaux joueurs. Le modèle additif ne voit pas les contres entre deux Pokémon. Les données viennent d'un seul site de tournois en ligne, sur un mois.
 
 ## 9. Labs Google
 
-Captures individuelles jointes au PDF.
+Captures individuelles du profil de chaque membre (colonne MLSD) et rapports sur les deux derniers labs : joints au PDF.
