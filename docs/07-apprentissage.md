@@ -27,7 +27,7 @@ Volume mesuré le 10 novembre 2026 :
 | Base minikube (scraping quotidien, 30 tournois au plus par passage) | 24 | 1 622 matchs en tout | |
 | Téléchargement ponctuel des derniers tournois VGC | 94 (dont 92 au format M-C) | 7 885 (7 879 en M-C) | 14 oct. – 10 nov. 2026 |
 
-Le téléchargement de 300 tournois s'est arrêté à 94 : Limitless renvoie « 429 Too Many Requests » au-delà, même avec une pause d'une seconde entre deux requêtes. Il faut une pause d'au moins trois secondes pour en récupérer davantage.
+Le 10 novembre 2026, le téléchargement de 300 tournois s'est arrêté à 94 : Limitless renvoie « 429 Too Many Requests » au-delà, même avec une pause d'une seconde entre deux requêtes. Il faut une pause d'au moins trois secondes pour en récupérer davantage.
 
 Avec environ 150 Pokémon légaux, 1 600 matchs donnent une dizaine de matchs par poids à estimer : c'est trop peu. 7 900 matchs suffisent pour un modèle régularisé. Le scraping quotidien fait grossir la base d'environ 30 tournois par jour.
 
@@ -124,7 +124,7 @@ Effet des équipes à niveau égal : Δ = +0,0039, intervalle à 95 % [−0,0015
 | … + bilan suisse du tournoi | 0,6842 | 55,0 % | rien de plus une fois la fuite corrigée |
 | LightGBM (niveau, bilan, équipe) | 0,6823 | 53,8 % | pas mieux qu'un modèle linéaire |
 
-Blocs d'équipe ajoutés à l'Elo, écart de log-loss sur le test (positif = pire) : Pokémon +0,007, objets +0,006, talents +0,004, Pokémon et objet +0,008, Pokémon et attaques +0,006, tout ensemble +0,009, winrate brut des Pokémon +0,005, synergie moyenne des 15 paires +0,004. Seules la popularité des Pokémon et la cohérence de l'équipe (co-occurrence des paires) sont neutres. Les types n'ont pas pu être testés : la table `pokemon_type` est vide.
+Blocs d'équipe ajoutés à l'Elo, écart de log-loss sur le test (positif = pire) : Pokémon +0,007, objets +0,006, talents +0,004, Pokémon et objet +0,008, Pokémon et attaques +0,006, tout ensemble +0,009, winrate brut des Pokémon +0,005, synergie moyenne des 15 paires +0,004. Seules la popularité des Pokémon et la cohérence de l'équipe (co-occurrence des paires) sont neutres. Les types n'ont pas pu être testés : la table `pokemon_type` était vide (mesure du 10 novembre).
 
 **Explication.**
 
@@ -153,7 +153,7 @@ En Kubernetes, le CronJob `entrainement` (`k8s/tournament/cronjob-entrainement.y
 kubectl -n pokemon create job --from=cronjob/entrainement entrainement-manuel
 kubectl -n pokemon logs job/entrainement-manuel
 # Docker Compose
-docker compose run --rm tournament-service .venv/bin/python -m app.train
+docker compose run --rm entrainement
 ```
 
 Sortie sur les données du 10 novembre :
@@ -310,7 +310,7 @@ Le groupe « divers » a le plus mauvais bilan (3,9 % de top 8) : les équipes h
 - **Modèle additif.** Un Pokémon a le même poids quelle que soit l'équipe adverse : le modèle ne voit pas les contres (« X bat Y »). Les interactions par paire multiplieraient le nombre de poids par environ 100, et il faudrait beaucoup plus de matchs.
 - **Pokémon rares.** Un Pokémon vu dans quelques matchs a un poids proche de 0 à cause de la régularisation : le modèle le traite comme neutre. Un Pokémon jamais vu est signalé « jamais vu en match ».
 - **Données d'un seul site**, de tournois en ligne de tailles variées, sur un mois. Les résultats ne valent pas pour les tournois officiels en présentiel.
-- **Pas de types.** La table `pokemon_type` est vide : la couverture de types n'a pas pu être testée comme variable.
+- **Pas de types** (mesure du 10 novembre 2026). La table `pokemon_type` était vide : la couverture de types n'a pas pu être testée comme variable.
 
 ## 8. Ce qui n'a pas été fait, volontairement
 
