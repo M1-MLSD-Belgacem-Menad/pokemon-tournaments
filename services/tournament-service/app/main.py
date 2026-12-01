@@ -168,7 +168,7 @@ def create_local_tournament(
         tournament_id = cur.lastrowid
         team_rows = []
         for s in data.standings:
-            # ponytail: un joueur local est créé à chaque tournoi (pas d'identifiant commun entre deux saisies).
+            # Limite assumée : un joueur local est créé à chaque tournoi (pas d'identifiant commun entre deux saisies).
             cur.execute("INSERT INTO player (name) VALUES (%s)", (s.player,))
             cur.execute(
                 "INSERT INTO standing (tournament_id, player_id, placement) VALUES (%s, %s, %s)",

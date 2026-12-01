@@ -54,7 +54,7 @@ def migrate(conn: pymysql.Connection) -> None:
                 if version in done:
                     continue
                 # Pas de ";" dans les commentaires des fichiers de migration.
-                # ponytail: MySQL valide chaque CREATE/ALTER aussitôt, un fichier qui échoue à moitié
+                # Limite assumée : MySQL valide chaque CREATE/ALTER aussitôt, un fichier qui échoue à moitié
                 # reste à moitié appliqué : corriger la base à la main (ou `docker compose down -v` en dev).
                 for statement in path.read_text(encoding="utf-8").split(";"):
                     if statement.strip():

@@ -278,7 +278,7 @@ def pokemon_page(name: str, conn: Conn, format: str) -> dict:
     `teams` = équipes qui le jouent, `format_teams` = équipes du format, `usage` = leur rapport.
     `share` = part des équipes qui jouent ce Pokémon (de 0 à 1) ; les 10 premiers de chaque liste.
     """
-    # ponytail: 7 petites requêtes qui refont le CTE ; tout lire en une fois si la fiche devient lente.
+    # Limite assumée : 7 petites requêtes qui refont le CTE ; tout lire en une fois si la fiche devient lente.
     with conn.cursor() as cur:
         cur.execute(
             MINE + "SELECT COUNT(*) AS teams, SUM(wins) AS wins, SUM(losses) AS losses"
