@@ -1,0 +1,42 @@
+// Schéma 4 : modèle de données (services/*/migrations). Trait plein : clé étrangère. Pointillé rouge : référence logique entre bases, sans clé étrangère.
+digraph donnees {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.7, pad=0.2];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5568"];
+
+  subgraph cluster_user {
+    label="user_db (compte users)"; style=dashed; color="#718096";
+    app_user [label="app_user\nid, username, email,\npassword_hash, created_at", fillcolor="#f8e1e7"];
+  }
+
+  subgraph cluster_t {
+    label="tournament_db (compte tournament)"; style=dashed; color="#718096";
+    format     [label="format\ncode, name, is_current"];
+    tournament [label="tournament\nname, date, source, source_url UNIQUE,\ndetail_level, created_by"];
+    player     [label="player\nname, country"];
+    standing   [label="standing\nplacement, wins, losses"];
+    game_match [label="game_match\nround, player1, player2, winner"];
+    team_pokemon [label="team_pokemon\nslot, ability_id, item_id"];
+    tpm        [label="team_pokemon_move\nslot"];
+    saved_team [label="saved_team\nuser_id, name"];
+    stp        [label="saved_team_pokemon\nslot"];
+    pokemon    [label="pokemon"];
+    ref        [label="Référentiels PokéAPI et Limitless :\ntype, pokemon_type, pokemon_stats,\nmove, ability, item", shape=note, fillcolor="#ffffff"];
+    model      [label="Modèle et archétypes :\nmatchup_model, matchup_weight,\narchetype, archetype_weight", shape=note, fillcolor="#ffffff"];
+  }
+
+  tournament -> format;
+  standing -> tournament; standing -> player;
+  game_match -> tournament; game_match -> player;
+  team_pokemon -> standing; team_pokemon -> pokemon;
+  tpm -> team_pokemon;
+  stp -> saved_team; stp -> pokemon;
+  saved_team -> format;
+  team_pokemon -> ref [style=dotted, arrowhead=none];
+  pokemon -> ref [style=dotted, arrowhead=none];
+  model -> format; model -> pokemon;
+
+  tournament -> app_user [style=dashed, color="#c53030", fontcolor="#c53030", label="created_by\n(sans FK)", constraint=false];
+  saved_team -> app_user [style=dashed, color="#c53030", fontcolor="#c53030", label="user_id\n(sans FK)", constraint=false];
+}

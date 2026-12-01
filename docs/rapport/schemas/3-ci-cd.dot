@@ -1,0 +1,30 @@
+// Schéma 3 : pipeline GitHub Actions (.github/workflows/ci.yml).
+digraph ci {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.6, pad=0.2];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5568"];
+
+  dev [label="push, pull request\nou tag v*", shape=ellipse, fillcolor="#ffffff"];
+
+  lint [label="lint\nruff check et format\nkubectl kustomize\nTrivy sur les manifestes\nterraform fmt, validate", fillcolor="#e2f5df"];
+
+  subgraph cluster_test {
+    label="test (matrice, MySQL 8.4 en service container)\npuis docker build et Trivy sur l'image\n(bloquant au tag v* seulement)"; style=dashed; color="#718096";
+    t1 [label="tournament-service\n111 tests"]; t2 [label="user-service\n23 tests"];
+    t3 [label="scraper\n39 tests"]; t4 [label="frontend\n52 tests"];
+  }
+
+  deploy [label="deploy\ncluster kind jetable,\ningress-nginx, images construites,\nk8s/smoke-test.sh (27 vérifications)", fillcolor="#e2f5df"];
+
+  publish [label="publish (tag v* seulement)\nbuildx + QEMU\namd64 et arm64", fillcolor="#fde8c8"];
+  hub [label="Docker Hub\nbelgacemmenad/pokemon-*:1.0.1", shape=cylinder, fillcolor="#d6e9ff"];
+  mk  [label="minikube", shape=ellipse, fillcolor="#ffffff"];
+  gke [label="GKE (Terraform)", shape=ellipse, fillcolor="#ffffff"];
+
+  dev -> lint; dev -> t1; dev -> t2; dev -> t3; dev -> t4; dev -> deploy;
+  lint -> publish [label="needs"]; t1 -> publish; t2 -> publish; t3 -> publish; t4 -> publish; deploy -> publish [label="needs"];
+  publish -> hub [label="push"];
+  hub -> mk [label="kubectl apply -k k8s/"];
+  hub -> gke [label="kubectl apply -k k8s/"];
+}
