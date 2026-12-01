@@ -1,5 +1,7 @@
 # Plan de réalisation étape par étape
 
+> Document de cadrage daté du 14 octobre 2026 ; état final : voir le [rapport](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/rapport/rapport.md).
+
 > Rédigé le 14 octobre 2026. Il s'appuie sur `docs/01` à `docs/05` du dépôt et sur les décisions de Menad. Il ne remplace pas le calendrier de `docs/03-plan-de-developpement.md` : il le rend exécutable, étape par étape. Chaque étape se termine par une ou plusieurs PR fusionnées sur `main`, avec la CI verte.
 
 ## Objectif

@@ -1,5 +1,7 @@
 # Cahier des contraintes
 
+> Document de cadrage daté du 14 octobre 2026 ; état final : voir le [rapport](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/rapport/rapport.md).
+
 Ce document recense les contraintes du projet telles qu'elles apparaissent dans le dossier fourni (`M1/Distribuée`). Chaque ligne cite son fichier source. Les points ambigus ou contradictoires sont listés à part en fin de document, avec les décisions prises le 14 octobre 2026.
 
 ## Conventions de lecture
