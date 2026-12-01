@@ -212,7 +212,7 @@ Les 501 équipes complètes des 18 tournois de test servent de vérité. On cach
 - Elle est instable : mesurée sur la première moitié des tournois puis sur la seconde, pour les 952 paires présentes dans les deux, la corrélation entre les deux mesures est de 0,15.
 - Elle retrouve mal les choix réels (16 % de hit@3 contre 53 %), et à niveau égal elle n'aide pas à prédire les matchs (section 4).
 
-Captures (données des 94 tournois, base locale) : [créateur](rapport/ml-createur-suggestions.png), [face-à-face](rapport/ml-face-a-face.png), [fiche Pokémon avec intervalle](rapport/ml-fiche-fiabilite.png).
+Captures (1er décembre, minikube avec 105 tournois M-C, modèle entraîné par le CronJob) : [créateur](rapport/ml-createur-suggestions.png), [face-à-face](rapport/ml-face-a-face.png), [fiche Pokémon avec intervalle](rapport/ml-fiche-fiabilite.png).
 
 ### Équipes les plus proches (k plus proches voisins), à partir de deux Pokémon
 

@@ -56,4 +56,4 @@
 - [x] CI verte sur le dernier commit de `main` (commit `eb75ae1`, exécution du 1er déc. réussie ; à revérifier après chaque fusion)
 - [ ] Tag `v1.0.0` et GitHub Release correspondants à la version rendue **[à créer après la fusion de `securite-cluster` : passer `newTag` à `1.0.0` dans `k8s/kustomization.yaml` dans le commit taggé]**
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
-- [ ] README à jour avec la version rendue ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur ; Face-à-face et fiabilité datent du 10 nov.), à refaire si l'interface change avant le tag
+- [ ] README à jour avec la version rendue ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face et fiabilité, version 1.0.0)
