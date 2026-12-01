@@ -19,9 +19,14 @@ if len(INTERNAL_TOKEN) < 32:
 bearer = HTTPBearer(auto_error=False)
 
 
+def internal_token_ok(value: str) -> bool:
+    """Le jeton reçu est-il celui du scraper ? (comparaison à temps constant)"""
+    return hmac.compare_digest(value.encode(), INTERNAL_TOKEN.encode())
+
+
 def internal_only(x_internal_token: Annotated[str, Header()] = "") -> None:
     """Dépendance des routes /internal/* : 401 sans l'en-tête X-Internal-Token attendu."""
-    if not hmac.compare_digest(x_internal_token.encode(), INTERNAL_TOKEN.encode()):
+    if not internal_token_ok(x_internal_token):
         raise HTTPException(401, "jeton interne invalide")
 
 
