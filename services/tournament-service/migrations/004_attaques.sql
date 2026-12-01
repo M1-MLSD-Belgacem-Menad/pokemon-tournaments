@@ -1,5 +1,5 @@
--- Étape 9 : attaques de chaque Pokémon d'équipe (déjà envoyées par le scraper).
--- Type, catégorie et puissance viendront de PokéAPI en 007 (003 passe avant 004 sur une base neuve).
+-- Attaques de chaque Pokémon d'équipe (déjà envoyées par le scraper).
+-- Type, catégorie et puissance ont été renseignés depuis PokéAPI en 007 (003 passe avant 004 sur une base neuve).
 CREATE TABLE move (
   id    INT AUTO_INCREMENT PRIMARY KEY,
   name  VARCHAR(100) NOT NULL UNIQUE

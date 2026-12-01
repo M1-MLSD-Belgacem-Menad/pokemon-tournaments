@@ -1,4 +1,4 @@
--- Schéma v1 (étape 1 : noms uniquement). Voir docs/02-architecture.md.
+-- Schéma initial : tournois, joueurs, Pokémon (noms), équipes et matchs. Voir docs/02-architecture.md.
 -- Les clés étrangères sont déclarées au niveau de la table : InnoDB ignore les REFERENCES en ligne.
 
 CREATE TABLE format (
@@ -46,7 +46,7 @@ CREATE TABLE standing (
   FOREIGN KEY (player_id) REFERENCES player (id)
 );
 
--- Matchs des joueurs du top 16. player2_id NULL = bye, winner_id NULL = nul ou double défaite.
+-- Matchs du tournoi, tous joueurs confondus. player2_id NULL = bye, winner_id NULL = nul ou double défaite.
 CREATE TABLE game_match (
   id             INT AUTO_INCREMENT PRIMARY KEY,
   tournament_id  INT NOT NULL,
