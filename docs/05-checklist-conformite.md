@@ -39,7 +39,7 @@
 ## Livrables (P26, EVM, EVC, PROG, TPS)
 
 - [x] L-01 Dépôt GitHub accessible au correcteur (dépôt public, vérifié le 1er déc. par l'API GitHub)
-- [x] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, rédigé le 1er déc. ; **à relire une fois `v1.0.0` posé**)
+- [ ] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, rédigé le 1er déc. ; **à relire une fois `v1.0.0` posé**)
 - [ ] L-03 Captures individuelles des labs Google de la colonne MLSD (profil Skills Boost) pour chaque membre du binôme **[à faire par chaque membre]**
 - [ ] L-04 Rapports additionnels sur les deux derniers labs Google
 - [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler après la version v1.0.0]**
@@ -54,6 +54,6 @@
 - [ ] `docker compose up --build` démarre tout, l'appli est utilisable **[vérifié sur un clone propre le 14 oct., à refaire sur la version rendue]**
 - [ ] Le déploiement minikube suit le README à la lettre, sans étape manquante **[à refaire sur la version rendue]**
 - [x] CI verte sur le dernier commit de `main` (commit `eb75ae1`, exécution du 1er déc. réussie ; à revérifier après chaque fusion)
-- [ ] Tag `v1.0.0` et GitHub Release correspondants à la version rendue **[à créer après la fusion de `securite-cluster`]**
+- [ ] Tag `v1.0.0` et GitHub Release correspondants à la version rendue **[à créer après la fusion de `securite-cluster` : passer `newTag` à `1.0.0` dans `k8s/kustomization.yaml` dans le commit taggé]**
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
-- [ ] README à jour avec la version rendue (le rapport et ses captures sont à jour au 1er déc.)
+- [ ] README à jour avec la version rendue ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur ; Face-à-face et fiabilité datent du 10 nov.), à refaire si l'interface change avant le tag
