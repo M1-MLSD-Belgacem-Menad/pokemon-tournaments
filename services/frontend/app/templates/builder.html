@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import types, reliability %}
 {% block title %}Créer une équipe{% endblock %}
-{% macro pct(r) %}{% if r.winrate is not none %}{{ "%.1f" | format(r.winrate * 100) }} %{% else %}-{% endif %}{% endmacro %}
+{% macro pct(r) %}{% if r.winrate is not none %}{{ (r.winrate * 100) | fr(1) }} %{% else %}-{% endif %}{% endmacro %}
 {% macro rate(r) %}<td class="num strong rate{% if r.winrate is not none and r.winrate < 0.5 %} low{% endif %}" style="--w: {{ ((r.winrate or 0) * 100) | round(1) }}">{{ pct(r) }}</td>{% endmacro %}
 {% block content %}
 <h1>Créer une équipe</h1>
@@ -38,8 +38,8 @@
   <li class="panel">
     <span class="mon-name">{% if s.sprite %}<img class="sprite" src="{{ s.sprite }}" alt="" width="40" height="40">{% endif %}{{ s.pokemon }}</span>
     {% if s.close_teams %}<p>Joué par <strong>{{ s.close_teams }}</strong> des {{ s.close_of }} équipes les plus proches de la tienne.</p>{% endif %}
-    {% if best.teams %}<p>Joué avec {{ best.partner }} dans <strong>{{ "%.0f" | format(best.share * 100) }} %</strong> de ses équipes.</p>
-    {% if best.winrate is not none %}<p class="meta">Ensemble : {{ "%.0f" | format(best.winrate * 100) }} % de victoires {{ reliability(best) }}</p>{% endif %}
+    {% if best.teams %}<p>Joué avec {{ best.partner }} dans <strong>{{ (best.share * 100) | fr }} %</strong> de ses équipes.</p>
+    {% if best.winrate is not none %}<p class="meta">Ensemble : {{ (best.winrate * 100) | fr }} % de victoires {{ reliability(best) }}</p>{% endif %}
     {% else %}<p class="meta">Jamais joué avec les Pokémon choisis.</p>{% endif %}
     <a class="button add" href="/builder?{{ s.query }}">Ajouter {{ s.pokemon }}</a>
   </li>
@@ -54,9 +54,9 @@
 {% if archetype and archetype.archetype %}{% set a = archetype.archetype %}
 <h2>Archétype de ton équipe</h2>
 <div class="panel archetype">
-  <p><strong>{{ a.name }}</strong> <span class="meta">· {{ a.teams }} équipes, {{ "%.0f" | format(a.share * 100) }} % du format</span></p>
-  <p>Winrate : <strong>{{ pct(a) }}</strong> {{ reliability(a) }}{% if a.top_cut_rate is not none %} · Top 8 : <strong>{{ "%.0f" | format(a.top_cut_rate * 100) }} %</strong> <span class="ci">{{ (a.top_cut_low * 100) | round | int }}–{{ (a.top_cut_high * 100) | round | int }} %</span>{% endif %}</p>
-  <p class="similar-team">{% for p in a.pokemon %}<span class="tag{% if p.pokemon in chosen %} shared{% endif %}">{{ p.pokemon }} {{ "%.0f" | format(p.share * 100) }} %</span>{% endfor %}</p>
+  <p><strong>{{ a.name }}</strong> <span class="meta">· {{ a.teams }} équipes, {{ (a.share * 100) | fr }} % du format</span></p>
+  <p>Winrate : <strong>{{ pct(a) }}</strong> {{ reliability(a) }}{% if a.top_cut_rate is not none %} · Top 8 : <strong>{{ (a.top_cut_rate * 100) | fr }} %</strong> <span class="ci">{{ (a.top_cut_low * 100) | round | int }}–{{ (a.top_cut_high * 100) | round | int }} %</span>{% endif %}</p>
+  <p class="similar-team">{% for p in a.pokemon %}<span class="tag{% if p.pokemon in chosen %} shared{% endif %}">{{ p.pokemon }} {{ (p.share * 100) | fr }} %</span>{% endfor %}</p>
   {% if archetype.indicative %}<p class="meta">Avec moins de trois Pokémon, l'archétype n'est qu'une indication.</p>{% endif %}
   {% if archetype.runner_up and not archetype.runner_up.divers %}<p class="meta">Proche aussi de : {{ archetype.runner_up.name }}.</p>{% endif %}
 </div>

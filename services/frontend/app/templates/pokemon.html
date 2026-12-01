@@ -22,7 +22,7 @@
   <div>
     <h1>{{ p.name }}</h1>
     {{ types(p.types) }}
-    <p class="meta">Format <span class="tag">{{ format }}</span> · joué par <strong>{{ (p.usage * 100) | round | int }} %</strong> des {{ p.format_teams }} équipes · winrate {% if p.winrate is not none %}<strong>{{ "%.1f" | format(p.winrate * 100) }} %</strong> ({{ p.wins }}-{{ p.losses }}) {{ reliability(p) }}{% else %}inconnu{% endif %}</p>
+    <p class="meta">Format <span class="tag">{{ format }}</span> · joué par <strong>{{ (p.usage * 100) | round | int }} %</strong> des {{ p.format_teams }} équipes · winrate {% if p.winrate is not none %}<strong>{{ (p.winrate * 100) | fr(1) }} %</strong> ({{ p.wins }}-{{ p.losses }}) {{ reliability(p) }}{% else %}inconnu{% endif %}</p>
   </div>
   {% if p.stats %}
   <dl class="base-stats">
@@ -38,6 +38,6 @@
   <div class="stack-panels">{{ bars(p["items"], "Objets") }}{{ bars(p.abilities, "Talents") }}</div>
   {{ bars(p.teammates, "Joué le plus souvent avec", true) }}
 </div>
-<p class="meta">Pourcentages calculés sur les équipes du format qui alignent {{ p.name }} (tournois importés, avec bilan). Une équipe compte quatre attaques, la somme dépasse donc 100 %.</p>
+<p class="meta">Pourcentages calculés sur les équipes du format qui alignent {{ p.name }} (tournois importés, avec bilan). Chaque Pokémon d'une équipe a quatre attaques : la somme des pourcentages d'attaques dépasse donc 100 %.</p>
 {% endif %}
 {% endblock %}

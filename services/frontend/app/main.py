@@ -33,6 +33,14 @@ TYPES_FR = {
 CATEGORIES_FR = {"physical": "physique", "special": "spéciale", "status": "statut"}
 templates.env.filters["type_fr"] = lambda t: TYPES_FR.get(t, t)
 templates.env.filters["category_fr"] = lambda c: CATEGORIES_FR.get(c, c)
+
+
+def fr(value: float, digits: int = 0, signed: bool = False) -> str:
+    """Nombre à la française : virgule décimale (62,5), signe + facultatif."""
+    return f"{value:{'+' if signed else ''}.{digits}f}".replace(".", ",")
+
+
+templates.env.filters["fr"] = fr
 # Drapeau d'un code pays ISO à 2 lettres (Limitless), chargé par le navigateur depuis flagcdn.com.
 templates.env.filters["flag"] = lambda c: (
     f"https://flagcdn.com/w20/{c.lower()}.png"
@@ -152,7 +160,8 @@ def logged_in(request: Request, token: str) -> RedirectResponse:
 def cookie_flags(request: Request) -> dict:
     """HttpOnly : illisible en JavaScript. SameSite=Lax : pas envoyé par un formulaire d'un autre site.
     Secure derrière l'Ingress HTTPS, qui ajoute X-Forwarded-Proto (Compose reste en HTTP).
-    Le frontend n'est joignable que par l'Ingress (NetworkPolicy) : l'en-tête est fiable.
+    Sur Kubernetes, le frontend n'est joignable que par l'Ingress (NetworkPolicy) : l'en-tête X-Forwarded-Proto
+    est fiable. Avec Compose, sans proxy, un client pourrait l'envoyer lui-même : on n'y compte pas.
     """
     https = request.headers.get("x-forwarded-proto") == "https"
     return {"httponly": True, "samesite": "lax", "secure": https}
