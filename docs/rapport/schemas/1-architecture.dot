@@ -1,0 +1,37 @@
+// Schéma 1 : architecture logique et protocoles.
+digraph architecture {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.55, ranksep=0.7, pad=0.2];
+  node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5568"];
+
+  nav  [label="Navigateur", shape=ellipse, fillcolor="#ffffff"];
+  ing  [label="Ingress ingress-nginx\n(API gateway, TLS, routage L7)", fillcolor="#fde8c8"];
+
+  subgraph cluster_k8s {
+    label="Cluster Kubernetes, namespace pokemon"; style="dashed"; color="#718096"; fontsize=11;
+    fe   [label="frontend\nFastAPI + Jinja2 (BFF)\n2 réplicas", fillcolor="#d6e9ff"];
+    us   [label="user-service\nFastAPI, bcrypt, émet les JWT\n2 réplicas", fillcolor="#d6e9ff"];
+    ts   [label="tournament-service\nFastAPI REST :8000 + gRPC :50051\n2 réplicas", fillcolor="#d6e9ff"];
+    sc   [label="scraper\nCronJob 6 h", fillcolor="#e2f5df"];
+    en   [label="entrainement\nCronJob 7 h", fillcolor="#e2f5df"];
+    db   [label="MySQL 8.4 (1 instance)\nschémas tournament_db et user_db\n1 compte par schéma, volume 1 Gi", shape=cylinder, fillcolor="#f8e1e7"];
+  }
+
+  lim  [label="API Limitless\n(play.limitlesstcg.com)", shape=ellipse, fillcolor="#ffffff"];
+  poke [label="PokéAPI", shape=ellipse, fillcolor="#ffffff"];
+
+  nav -> ing [label="HTTPS"];
+  ing -> fe  [label="/  (HTTP)"];
+  ing -> us  [label="/api/auth  (HTTP)"];
+  ing -> ts  [label="/api  (HTTP)", headport=n, weight=3];
+  fe -> us   [label="REST/JSON\nlogin, inscription"];
+  fe -> ts   [label="REST/JSON\nAuthorization: Bearer"];
+  us -> ts   [label="clé JWT partagée,\naucun appel réseau", style=dashed, constraint=false];
+  sc -> lim  [label="HTTPS (REST/JSON)"];
+  sc -> poke [label="HTTPS (REST/JSON)"];
+  sc -> ts   [label="gRPC Import :50051\nREST /internal/enrich :8000\n(X-Internal-Token)", color="#2f855a", fontcolor="#2f855a"];
+  ts -> db   [label="SQL tournament_db"];
+  us -> db   [label="SQL user_db"];
+  en -> db   [label="SQL tournament_db"];
+}

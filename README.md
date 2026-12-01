@@ -2,7 +2,11 @@
 
 Application web autour des résultats de tournois Pokémon : recensement des tournois par scraping, espace utilisateur pour saisir des tournois locaux, et créateur d'équipes avec statistiques de winrate. Projet de M1 (cours de programmation distribuée), réalisé en deux mois.
 
-> **Statut** : étape 12 du [plan par étapes](docs/06-plan-par-etapes.md) en cours. Existe déjà : `tournament-service` (import et lecture des tournois dans MySQL, avec objets, talents, attaques, types et statistiques), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (liste et détail des tournois avec drapeaux et sprites, connexion, saisie d'un tournoi local, créateur d'équipe avec winrates), Docker Compose, CI, publication Docker Hub et manifestes Kubernetes (Ingress HTTPS, scraper quotidien, comptes de service sans droits, NetworkPolicy), cluster GKE par Terraform. Les autres commandes ci-dessous décrivent le fonctionnement **cible**, tel que prévu dans l'[architecture](docs/02-architecture.md). Elles seront vérifiées et corrigées au fur et à mesure du développement.
+Binôme : Menad Acheraiou et Belgacem Smaali (Master 1 MLSD).
+
+Liens : [Release v1.0.1](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.1) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
+
+> **Statut** : version rendue `v1.0.1`. Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, CronJobs `scraper` et `entrainement`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
 
 ## Documentation
 
@@ -15,6 +19,7 @@ Application web autour des résultats de tournois Pokémon : recensement des tou
 | [04-guide-de-contribution.md](docs/04-guide-de-contribution.md) | Workflow GitHub, conventions de code, de commit et de test |
 | [05-checklist-conformite.md](docs/05-checklist-conformite.md) | Liste à cocher avant le rendu |
 | [06-plan-par-etapes.md](docs/06-plan-par-etapes.md) | Les 13 étapes de réalisation, avec résultat attendu et critère de réussite |
+| [07-apprentissage.md](docs/07-apprentissage.md) | Winrates fiables, suggestions du créateur, modèle de matchs et archétypes : méthode et mesures |
 | [rapport/rapport.md](docs/rapport/rapport.md) | Mini rapport du rendu : paliers atteints, architecture, captures d'écran |
 
 ## Fonctionnalités
@@ -37,7 +42,7 @@ Application web autour des résultats de tournois Pokémon : recensement des tou
 
 ## Architecture en bref
 
-Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Détails dans [02-architecture.md](docs/02-architecture.md).
+Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Un second CronJob, `entrainement` (même image que le `tournament-service`), recalcule chaque jour le modèle de matchs et les archétypes. Détails dans [02-architecture.md](docs/02-architecture.md).
 
 ## Prérequis
 
@@ -182,7 +187,7 @@ Les mêmes vérifications, plus les routes de la gateway (HTTPS, redirection du 
 
 Palier « cloud » : `infra/gke/` crée un cluster Google Kubernetes Engine avec Terraform, puis on y applique **les mêmes manifestes** que sur minikube. Seul le cluster change : les NetworkPolicy sont appliquées par Dataplane V2 (à la place de Calico), et la gateway reçoit une IP publique (Service `LoadBalancer`).
 
-Il faut un projet Google Cloud avec la facturation activée (crédits d'essai ou des labs), et les images de la version de `k8s/kustomization.yaml` publiées sur [Docker Hub](#publier-une-version). Coût indicatif : trois nœuds `e2-medium`, un équilibreur de charge et des disques, soit environ 0,15 $ de l'heure (moins de 1 $ pour une séance de captures). Avec deux nœuds, les pods système de GKE laissent trop peu de CPU et des pods restent en `Pending`. Le plan de contrôle d'un cluster zonal est couvert par le crédit mensuel gratuit de GKE. **Détruire le cluster après les captures** : tant qu'il tourne, l'application est joignable depuis Internet.
+Il faut un projet Google Cloud avec la facturation activée (crédits d'essai ou des labs), et les images de la version de `k8s/kustomization.yaml` publiées sur [Docker Hub](#publier-une-version). Coût indicatif : trois nœuds `e2-medium`, un équilibreur de charge et des disques, soit environ 0,15 $ de l'heure (moins de 1 $ pour une séance de captures). Avec deux nœuds, les pods système de GKE laissent trop peu de CPU et des pods restent en `Pending`. Le plan de contrôle d'un cluster zonal est couvert par le crédit mensuel gratuit de GKE. **Détruire le cluster après les captures** : tant qu'il tourne, l'application est joignable par l'adresse publique de l'équilibreur (limité à votre adresse IP, voir plus bas).
 
 Sous Windows (PowerShell), une seule fois, installer les outils :
 
@@ -243,19 +248,23 @@ kubectl config use-context minikube   # kubectl vise de nouveau minikube
 
 ## Publier une version
 
-Au push d'un tag `v*`, si le lint et les tests passent, la CI construit les images et les publie sur Docker Hub avec la version du tag (`v0.1.0` donne `pokemon-tournament:0.1.0`). Chaque image existe en `amd64` (PC, GKE) et en `arm64` (Mac Apple Silicon) : Docker et Kubernetes tirent automatiquement la variante du processeur. Il faut une fois les secrets GitHub `DOCKERHUB_USERNAME` (le compte Docker Hub en minuscules, le même que dans `k8s/kustomization.yaml`) et `DOCKERHUB_TOKEN` (*Settings > Secrets and variables > Actions*).
+Au push d'un tag `v*`, si le lint, les tests et le déploiement de vérification passent, la CI construit les images et les publie sur Docker Hub avec la version du tag (`v0.1.0` donne `pokemon-tournament:0.1.0`). Chaque image existe en `amd64` (PC, GKE) et en `arm64` (Mac Apple Silicon) : Docker et Kubernetes tirent automatiquement la variante du processeur. Il faut une fois les secrets GitHub `DOCKERHUB_USERNAME` (le compte Docker Hub en minuscules, le même que dans `k8s/kustomization.yaml`) et `DOCKERHUB_TOKEN` (*Settings > Secrets and variables > Actions*).
 
 ```bash
-git tag v<version>        # par exemple v0.8.0, comme dans k8s/kustomization.yaml
+git tag v<version>        # par exemple v1.0.1, la version de k8s/kustomization.yaml
 git push origin v<version>
 ```
 
 ## Usage
 
-1. Ouvrir le frontend : la page d'accueil liste les tournois importés ; un clic affiche le top 16 et les équipes.
-2. Créer un compte, se connecter.
-3. « Saisir un tournoi » : choisir « vainqueur seul » ou « top 16 », renseigner joueurs et Pokémon.
-4. « Créer une équipe » : choisir jusqu'à 6 Pokémon légaux, consulter leurs winrates, sauvegarder l'équipe.
+Les pages du frontend (menu en haut) :
+
+1. **Tournois** (`/`) : liste des tournois importés, du plus récent au plus ancien. Un clic ouvre le détail : podium avec les équipes complètes (objets, talents, attaques), top 16 avec drapeaux et sprites. Un clic sur un Pokémon ouvre sa **fiche** (`/pokemon/<nom>`) : usage, winrate avec intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués.
+2. **Créer une équipe** (`/builder`) : choisir jusqu'à 6 Pokémon légaux du format. Le site affiche leurs statistiques et winrates, propose les trois Pokémon à ajouter, montre les équipes de tournoi les plus proches et l'archétype de l'équipe. Après connexion, l'équipe peut être enregistrée.
+3. **Face-à-face** (`/versus`) : probabilité de victoire d'une équipe contre une autre à niveau de joueur égal, d'après le modèle entraîné par `entrainement`. Tant qu'aucun entraînement n'a eu lieu, la page l'indique.
+4. **Inscription** et **Connexion** (`/register`, `/login`), puis **Saisir un tournoi** (`/tournaments/new`) : « vainqueur seul » ou « top 16 », avec joueurs et Pokémon ; le format et les Pokémon doivent déjà être connus de la base.
+
+Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs et les archétypes demandent assez de matchs : lancer `entrainement` après le scraper (commandes plus haut). Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche un avertissement.
 
 ## Tests
 
@@ -275,8 +284,6 @@ Sous Windows, les tests gRPC du `tournament-service` échouent si le chemin du d
 ## Décisions de cadrage (14 octobre 2026)
 
 Master MLSD, rendu le 27 décembre 2026, début le 14 octobre. Kubernetes intégré. Python partout où le choix est libre. Format VGC en double, règlement en vigueur. Top 16 avec les matchs qui y ont mené ; combinaisons = paires de Pokémon. Enrichissement par API publique (PokéAPI). Frontend FastAPI + Jinja2. Le détail est dans le [cahier des contraintes](docs/01-cahier-des-contraintes.md#7-points-ambigus-contradictoires-ou-manquants).
-
-Reste ouvert : le choix du site à scraper (traité à part) et le format du rapport final.
 
 ## Auteurs
 

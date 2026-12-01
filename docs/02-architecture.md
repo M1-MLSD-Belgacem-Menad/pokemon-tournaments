@@ -1,32 +1,12 @@
 # Architecture
 
-> Ce document est une **proposition**. Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Tout le reste est marqué **[Reco]** : c'est un choix proposé, à valider.
+> Ce document décrit l'architecture retenue et livrée (version v1.0.1). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
 
 ## 1. Vue d'ensemble
 
-```
-                         Navigateur
-                             │ HTTP(S)
-                 ┌───────────▼────────────┐
-                 │  Gateway (Ingress K8s) │  T-06, E-04
-                 └──┬──────────┬───────┬──┘
-           /        │  /api/   │       │ /api/auth/
-   ┌───────▼──────┐ │ tournois │ ┌─────▼────────┐
-   │   frontend   │ │          │ │ user-service │  F-03
-   │ (pages HTML) │ │          │ │  REST, JWT   │
-   └──────────────┘ │          │ └─────┬────────┘
-            ┌───────▼──────────▼──┐    │
-            │  tournament-service │    │ vérifie le jeton (clé partagée)
-            │ REST : tournois,    │◄───┘
-            │ Pokémon, stats      │  F-01, F-04, F-05, F-06
-            └───────▲──────┬──────┘
-                    │      │ SQL
-     gRPC Import    │  ┌───▼──────────────────────┐
-   ┌────────────────┴┐ │ MySQL                    │  T-08, T-14
-   │ scraper         │ │  schéma tournament_db    │
-   │ (CronJob K8s)   │ │  schéma user_db          │
-   └─────────────────┘ └──────────────────────────┘
-```
+![Schéma 1 : architecture logique et protocoles](rapport/schemas/1-architecture.png)
+
+Source Graphviz : [`rapport/schemas/1-architecture.dot`](rapport/schemas/1-architecture.dot).
 
 ### Composants
 
@@ -35,13 +15,14 @@
 | `tournament-service` | API REST des tournois, classements, équipes, Pokémon, formats et statistiques. Seul propriétaire du schéma `tournament_db`. | T-01, F-01, F-02, F-04, F-05, F-06, E-03 |
 | `user-service` | Inscription, connexion, émission de jetons JWT. Seul propriétaire du schéma `user_db`. | T-07, F-03, E-03 |
 | `scraper` | Tâche batch qui récupère les résultats sur les sites sources et les envoie au `tournament-service` par gRPC (enrichissement PokéAPI en REST). Ne touche jamais la base directement. | T-17, E-02, E-03 |
+| `entrainement` | CronJob quotidien (7 h) qui réentraîne le modèle de matchup et les archétypes, avec l'image du `tournament-service`. Lit et écrit `tournament_db`. | F-06 |
 | `frontend` | Pages web. N'appelle que les API, sans logique métier. | E-01, B-01 (présentation) |
 | Gateway | Point d'entrée unique, routage par préfixe d'URL. | T-06, E-04 |
 | MySQL | Persistance, un schéma par service. | T-08, T-14 |
 
 ### Choix proposés
 
-- **[Reco] FastAPI + uvicorn** pour les trois services Python : c'est le framework déjà maîtrisé dans le TP Car Rental (`main.py`), il génère la documentation OpenAPI/Swagger (E-10) et reste léger.
+- **[Reco] FastAPI + uvicorn** pour les services web Python (`tournament-service`, `user-service`, `frontend`) ; le scraper, quatrième service Python, est un script. C'est le framework déjà maîtrisé dans le TP Car Rental (`main.py`), il génère la documentation OpenAPI/Swagger (E-10) et reste léger.
 - **[Reco] Scraper en `CronJob` Kubernetes** plutôt qu'en service permanent : le scraping est une tâche longue et ponctuelle (E-02). Il appelle l'API du `tournament-service` au lieu d'écrire en base, ce qui respecte « un service gère ses propres données » (E-03) et donne un deuxième lien inter-services (T-07).
 - **Frontend en Jinja2** (décision du 14/10) : pages HTML rendues côté serveur par un petit service FastAPI, avec CSS. Tout reste en Python, sans second écosystème (Node, build).
 - **[Reco] Un seul serveur MySQL, deux schémas, deux comptes** : chaque service a son schéma et un utilisateur MySQL qui n'a de droits que sur celui-ci. On respecte E-03 sans faire tourner deux bases.
@@ -64,6 +45,12 @@ Préfixes routés par la gateway. Les routes en écriture exigent un jeton.
 | GET | `/api/stats/combinations` | tournament | Winrate par combinaison (F-06) |
 | GET | `/api/stats/matchups` | tournament | Winrate par matchup (F-06), si les données de matchs existent |
 | GET | `/api/stats/matchups/batch?format=&pokemon=…` | tournament | Winrate par matchup de plusieurs Pokémon (6 au plus) en un appel : `{nom: lignes}`, utilisé par le créateur d'équipe |
+| GET | `/api/model?format=` | tournament | Mesures du modèle de matchs du format (date d'entraînement, log-loss, effet des équipes) |
+| GET | `/api/predict?format=&a=…&b=…` | tournament | Probabilité qu'une équipe batte l'autre à niveau de joueur égal |
+| GET | `/api/suggestions?format=&pokemon=…` | tournament | Trois Pokémon à ajouter à l'équipe : co-occurrence avec un Pokémon, k plus proches voisins dès deux |
+| GET | `/api/similar-teams?format=&pokemon=…` | tournament | Les trois équipes de tournoi les plus proches de l'équipe en cours |
+| GET | `/api/archetypes?format=` | tournament | Archétypes du format (winrate, top cut, Pokémon caractéristiques) |
+| GET | `/api/archetypes/match?format=&pokemon=…` | tournament | Archétype le plus proche d'une équipe de 1 à 6 Pokémon |
 | GET | `/api/stats/pokemon/{nom}?format=` | tournament | Fiche d'un Pokémon : usage, winrate, talents, objets, attaques et coéquipiers les plus joués (part des équipes, de 0 à 1) |
 | POST | `/api/teams` | tournament | Enregistrer une équipe construite (étape 3), jeton requis, Pokémon légaux seulement |
 | GET | `/api/teams` | tournament | Équipes de l'utilisateur du jeton |
@@ -72,8 +59,8 @@ Préfixes routés par la gateway. Les routes en écriture exigent un jeton.
 | POST | `/api/auth/register` | user | Inscription |
 | POST | `/api/auth/login` | user | Connexion, renvoie un JWT |
 | GET | `/api/auth/me` | user | Profil courant |
-| GET | `/health` | tournament, user | Sonde liveness Kubernetes, sans accès à la base |
-| GET | `/ready` | tournament, user | Sonde readiness : `SELECT 1` sur la base, 503 si elle ne répond pas |
+| GET | `/health` | tournament, user, frontend | Sonde liveness Kubernetes, sans accès à la base |
+| GET | `/ready` | tournament, user (le frontend n'a que `/health`) | Sonde readiness : `SELECT 1` sur la base, 503 si elle ne répond pas |
 
 **[Reco] Authentification** : le `user-service` signe un JWT (bibliothèque PyJWT) avec une clé stockée dans un Secret Kubernetes. Le `tournament-service` vérifie la signature avec la même clé, sans appel réseau. Mots de passe hachés avec `bcrypt`.
 
@@ -155,8 +142,11 @@ CREATE TABLE team_pokemon (
 | 009 | Étape 3 | `saved_team(id, user_id, name, format_id)`, `saved_team_pokemon(saved_team_id, slot, pokemon_id)` ; les Pokémon légaux sont calculés (décision 6), pas stockés |
 | 010 | Sprites | `pokemon_stats.sprite_url` (image PokéAPI) ; une espèce sans sprite est redemandée au prochain enrichissement |
 | 011 | Places partagées | Suppression de `UNIQUE (tournament_id, placement)` : en élimination directe, plusieurs joueurs ont la même place (deux 3es, quatre 5es) |
+| 012 | Modèle de matchs | `matchup_model(format_id, trained_at, train_matches, test_matches, log_loss, brier, accuracy…)` et `matchup_weight(format_id, pokemon_id, weight, matches)` |
+| 013 | Modèle en deux étages | Ajoute à `matchup_model` les mesures du niveau seul (`elo_log_loss`), l'intervalle de l'effet des équipes (`delta_low`, `delta_high`) et `test_tournaments` ; vide le modèle existant, recréé par le prochain entraînement |
+| 014 | Archétypes | `archetype(format_id, name, divers, teams, wins, losses, top_teams, top_cut)` et `archetype_weight(archetype_id, pokemon_id, weight, share)` |
 
-Toutes les colonnes ajoutées après la v1 sont **nullables**, pour que les données déjà scrapées restent valides.
+Les colonnes ajoutées aux tables de données après la v1 sont **nullables**, pour que les données déjà scrapées restent valides ; les tables du modèle (012 à 014) sont recalculées chaque jour.
 
 ### `user_db`
 
@@ -177,7 +167,7 @@ CREATE TABLE app_user (
 - **Winrate par matchup** : à partir de `game_match`, on compare l'équipe du vainqueur et celle du perdant (Pokémon contre Pokémon). Tous les joueurs et tous les matchs du tournoi sont enregistrés, pour que les winrates ne viennent pas que des joueurs qui ont gagné. Seuls les matchs dont les deux joueurs ont publié leur équipe comptent.
 - **[Reco]** Calcul en SQL (requêtes ou vues) à la demande. Une table de cache ne se justifie que si c'est mesurablement lent.
 - **Fiabilité** : chaque winrate est accompagné d'un intervalle de confiance de Wilson à 95 %, d'une version lissée (prior Beta(5, 5)) et d'un drapeau « peu de données » sous 30 matchs.
-- **Modèle de matchup** : par format, le niveau des joueurs (Elo) en décalage fixe puis un poids par Pokémon (régression logistique écrite avec NumPy et SciPy), entraîné chaque jour à 7 h par le CronJob `entrainement` (même image que le `tournament-service`) et stocké dans `matchup_model` et `matchup_weight` (migrations 012 et 013). L'API prédit en additionnant les poids. Les suggestions du créateur viennent de la co-occurrence des Pokémon dans les équipes du format. Détails : [07-apprentissage.md](07-apprentissage.md).
+- **Modèle de matchup** : par format, le niveau des joueurs (Elo) en décalage fixe puis un poids par Pokémon (régression logistique écrite avec NumPy et SciPy), entraîné chaque jour à 7 h par le CronJob `entrainement` (même image que le `tournament-service`) et stocké dans `matchup_model` et `matchup_weight` (migrations 012 et 013). L'API prédit en additionnant les poids. Les suggestions du créateur viennent de la co-occurrence des Pokémon dans les équipes du format avec un seul Pokémon choisi, puis des 25 équipes de tournoi les plus proches (k plus proches voisins) dès deux Pokémon. Détails : [07-apprentissage.md](07-apprentissage.md).
 
 ## 4. Flux de données
 
@@ -188,7 +178,7 @@ CREATE TABLE app_user (
 3. Pour chaque nouveau tournoi, il extrait tous les joueurs (classés et abandons), leurs équipes et tous les matchs, normalise les noms de Pokémon, puis l'envoie par gRPC (`TournamentImporter.Import`, port 50051).
 4. Le `tournament-service` valide les données (Pydantic), crée les Pokémon et joueurs inconnus, et écrit le tout **dans une seule transaction**.
 
-**Source et règles de scraping** (choix du 14/10) : l'API JSON publique de play.limitlesstcg.com (`/tournaments?game=VGC`, `/tournaments/{id}/details`, `/standings`, `/pairings`), plus stable que du HTML, donc `requests` seul. Source de secours si besoin : limitlessvgc.com (HTML, tournois officiels). Délai d'une seconde entre requêtes et `User-Agent` explicite ; jamais de requête réelle pendant les tests, qui utilisent des réponses enregistrées dans `tests/fixtures/`. Les parseurs `parse_standings()` et `parse_pairings()` sont des fonctions pures, testables hors réseau. Côté `/pairings` : `player2` absent = bye, `winner` = 0 nul, -1 double défaite (vérifié sur une vraie réponse).
+**Source et règles de scraping** (choix du 14/10) : l'API JSON publique de play.limitlesstcg.com (`/tournaments?game=VGC`, `/tournaments/{id}/details`, `/standings`, `/pairings`), plus stable que du HTML, donc `requests` seul. Source de secours si besoin : limitlessvgc.com (HTML, tournois officiels). Délai d'une seconde entre requêtes, `User-Agent` explicite et, après un 429, une nouvelle tentative au bout du délai de `Retry-After` ; jamais de requête réelle pendant les tests, qui utilisent des réponses enregistrées dans `tests/fixtures/`. Les parseurs `parse_standings()` et `parse_pairings()` sont des fonctions pures, testables hors réseau. Côté `/pairings` : `player2` absent = bye, `winner` = 0 nul, -1 double défaite (vérifié sur une vraie réponse). Depuis la version 1.0.1, un match sans `player1` mais avec `player2` est le même bye (joueur seul), et un match sans aucun joueur est ignoré.
 
 ### Enrichissement des Pokémon
 
@@ -200,7 +190,7 @@ Navigateur → gateway → `tournament-service` `POST /api/tournaments` avec le 
 
 ### Créateur d'équipes (étape 3)
 
-Le frontend charge `/api/formats/{id}/legal-pokemon`, l'utilisateur choisit jusqu'à 6 Pokémon, le frontend affiche les statistiques de `/api/stats/...` pour les Pokémon et paires choisis et les trois Pokémon à ajouter de `/api/suggestions`, puis `POST /api/teams` pour sauvegarder. La page Face-à-face appelle `/api/predict` avec deux équipes.
+Le frontend charge `/api/formats/{code}/legal-pokemon`, l'utilisateur choisit jusqu'à 6 Pokémon, le frontend affiche les statistiques de `/api/stats/...` pour les Pokémon et paires choisis et les trois Pokémon à ajouter de `/api/suggestions`, puis `POST /api/teams` pour sauvegarder. La page Face-à-face appelle `/api/predict` avec deux équipes.
 
 ### Réentraînement du modèle
 
@@ -214,27 +204,30 @@ Le CronJob `entrainement` (7 h, une heure après le scraper) lance `python -m ap
 
 ### Kubernetes (minikube) : exigé par T-04 à T-10
 
-```
-k8s/
-  namespace.yaml
-  mysql/          secret.yaml, pvc.yaml, deployment.yaml, service.yaml, initdb-configmap.yaml
-  tournament/     deployment.yaml, service.yaml, configmap.yaml
-  user/           deployment.yaml, service.yaml
-  frontend/       deployment.yaml, service.yaml
-  scraper/        cronjob.yaml
-  ingress.yaml    gateway (T-06)
-  rbac.yaml       ServiceAccounts + Roles minimaux (T-10)
-```
+Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
+
+- `namespace.yaml` : namespace `pokemon`, Pod Security `restricted`
+- `rbac.yaml` : ServiceAccounts, Role et RoleBinding `lecteur`
+- `network-policies.yaml` : refus par défaut et listes blanches
+- `mysql/` : `deployment.yaml`, `service.yaml`, `pvc.yaml`, `initdb/user-db.sh` (ConfigMap `mysql-initdb`)
+- `tournament/` : `deployment.yaml`, `service.yaml`, `cronjob-entrainement.yaml`
+- `user/` : `deployment.yaml`, `service.yaml`
+- `frontend/` : `deployment.yaml`, `service.yaml`
+- `scraper/` : `cronjob.yaml`
+- `ingress.yaml` : gateway et `gateway-auth` (T-06)
+- `smoke-test.sh` : vérifications sur le cluster visé
+- Secrets `app-secrets` et `pokemon-tls` : créés à la main, jamais dans le dépôt.
+
 
 - Services Kubernetes en `ClusterIP` ; seul l'Ingress est exposé.
-- Mots de passe MySQL et clé JWT dans des **Secrets**, jamais dans le dépôt.
+- Mots de passe MySQL, clé JWT et jeton interne dans le Secret `app-secrets`, jamais dans le dépôt.
 - MySQL avec un **PersistentVolumeClaim** (T-08 « système de fichiers »).
-- Sondes : `livenessProbe` sur `/health` (sans base), `readinessProbe` sur `/ready` (base jointe).
-- Images `utilisateur/pokemon-<service>:<version>` sur Docker Hub (T-05, V-04).
+- Sondes : `livenessProbe` sur `/health` (sans base) ; `readinessProbe` sur `/ready` (base jointe) pour `tournament-service` et `user-service`, sur `/health` pour le frontend ; `startupProbe` pendant les migrations.
+- Images `belgacemmenad/pokemon-tournament`, `pokemon-user`, `pokemon-frontend` et `pokemon-scraper`, étiquette = version, sur Docker Hub (T-05, V-04).
 
 ### Sécurité (palier 18/20)
 
-**[Reco]** dans cet ordre, du moins coûteux au plus coûteux : Secrets + RBAC minimal par ServiceAccount, conteneurs non-root (`USER` dans le Dockerfile), `NetworkPolicy` (seul le `tournament-service` parle à MySQL), HTTPS sur l'Ingress, puis Istio et mTLS si le temps le permet.
+**[Reco]** dans cet ordre, du moins coûteux au plus coûteux : Secrets + RBAC minimal par ServiceAccount, conteneurs non-root (`USER` dans le Dockerfile), `NetworkPolicy` (MySQL n'est joignable que par le `tournament-service`, le `user-service` et le Job `entrainement`), HTTPS sur l'Ingress. Le mTLS (service mesh) n'est pas fait : voir le rapport.
 
 ### Cloud (palier 20/20, bonus)
 
@@ -244,20 +237,14 @@ Fait à l'étape 12 : `infra/gke/` (Terraform, fournisseur `hashicorp/google`) c
 
 ## 6. Structure du dépôt
 
-```
-pokemon-tournaments/
-├── README.md
-├── docs/                      ce dossier
-├── services/
-│   ├── tournament-service/    app/, migrations/, tests/, Dockerfile, pyproject.toml, uv.lock
-│   ├── user-service/          app/, migrations/, tests/, Dockerfile, pyproject.toml, uv.lock
-│   ├── scraper/               scraper.py, tests/fixtures/, Dockerfile, pyproject.toml, uv.lock
-│   └── frontend/              app/, templates/, static/, Dockerfile, pyproject.toml, uv.lock
-├── k8s/
-├── docker-compose.yml
-├── .env.example               variables sans valeurs secrètes
-└── .github/
-    ├── workflows/ci.yml
-    ├── ISSUE_TEMPLATE/
-    └── pull_request_template.md
-```
+Chemins principaux du dépôt :
+
+- `README.md`, `docker-compose.yml`, `.env.example` (variables sans valeurs secrètes), `ruff.toml`
+- `docs/` : ce dossier ; `docs/rapport/` : rapport, captures et `schemas/` (sources Graphviz et PNG)
+- `services/tournament-service/` : `app/` (dont `tournament.proto`), `migrations/` (001 à 014), `tests/`, `Dockerfile`, `pyproject.toml`, `uv.lock`
+- `services/user-service/` : `app/`, `migrations/`, `tests/`, `Dockerfile`, `pyproject.toml`, `uv.lock`
+- `services/scraper/` : `scraper.py`, `tournament.proto`, `tests/` (avec `fixtures/`), `Dockerfile`, `pyproject.toml`, `uv.lock`
+- `services/frontend/` : `app/` (avec `templates/` et `static/`), `tests/`, `Dockerfile`, `pyproject.toml`, `uv.lock`
+- `k8s/` : manifestes Kubernetes (voir la section 5)
+- `infra/gke/` : Terraform du cluster GKE
+- `.github/` : `workflows/ci.yml`, `ISSUE_TEMPLATE/`, `pull_request_template.md`
