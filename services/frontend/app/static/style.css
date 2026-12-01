@@ -13,7 +13,7 @@
   --accent-ink: #fff;
   --button: #c7362b; /* même rouge dans les deux thèmes : texte blanc lisible (contraste AA) */
   --ok: light-dark(#1f7a4d, #4fbf87);
-  --win: light-dark(#1f7a4d, #2f9a66); /* barres de winrate : paire vert/rouge vérifiée daltonisme (skill dataviz) */
+  --win: light-dark(#1f7a4d, #2f9a66); /* barres de winrate : paire vert/rouge vérifiée pour le daltonisme */
   --brand: light-dark(#b8302a, #1a1d24); /* bandeau rouge en clair, sombre en sombre (moins éblouissant) */
   --head: light-dark(#eceef2, #222631); /* en-têtes de tableaux */
   --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.05);

@@ -3,7 +3,7 @@
 Source : API JSON publique, sans clé (https://docs.limitlesstcg.com/developer).
 Envoi : gRPC (TOURNAMENT_GRPC_TARGET) pour les tournois, REST (TOURNAMENT_API_URL) pour l'enrichissement,
 les deux avec le jeton INTERNAL_TOKEN.
-Usage : python scraper.py              -> les SCRAPE_LIMIT derniers tournois VGC, puis enrich
+Usage : python scraper.py              -> les SCRAPE_LIMIT derniers tournois VGC commencés il y a plus d'un jour, puis enrich
         python scraper.py <tournoi_id> -> un ou plusieurs tournois précis, puis enrich
         python scraper.py enrich       -> seulement l'enrichissement PokéAPI
 
@@ -270,7 +270,8 @@ def enrich(api_url):
     missing = get_json(f"{api_url}/internal/enrich/missing", 0, headers=internal)
     jobs = [("pokemon", n, fetch_pokemon) for n in missing["pokemon"]]
     jobs += [("moves", n, fetch_move) for n in missing["moves"]]
-    # Limite assumée : un nom inconnu de PokéAPI est redemandé à chaque passage (2 à 4 requêtes).
+    # Limite assumée : un nom inconnu de PokéAPI est redemandé à chaque passage (2 requêtes pour un Pokémon
+    # en un mot, jusqu'à 3 pour un nom composé, 1 pour une attaque).
     # Le marquer « introuvable » en base si ces noms deviennent nombreux.
     unknown, stored = [], {"pokemon": 0, "moves": 0}
     for start in range(0, len(jobs), BATCH):
