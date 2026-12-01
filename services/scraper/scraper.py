@@ -116,15 +116,22 @@ def parse_pairings(pairings):
     """JSON brut de /pairings -> tous les matchs du tournoi.
 
     Limitless : player2 absent = bye (ou forfait), winner 0 = nul, -1 = double défaite.
+    Un match sans player1 mais avec player2 est le même bye (joueur seul) ; sans aucun
+    joueur, il est ignoré.
     """
     matches = []
     for m in pairings:
+        player1 = m.get("player1") or None
         player2 = m.get("player2") or None
+        if player1 is None:
+            player1, player2 = player2, None
+        if player1 is None:
+            continue
         matches.append(
             {
                 "phase": m["phase"],
                 "round": m["round"],
-                "player1": m["player1"],
+                "player1": player1,
                 "player2": player2,
                 "winner": m["winner"] if m["winner"] not in (0, -1) else None,
             }

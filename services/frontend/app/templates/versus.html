@@ -28,7 +28,7 @@
 </form>
 
 {% if no_model %}
-<p class="panel">Le modèle de ce format n'est pas encore entraîné (assez de matchs nécessaires, entraînement chaque nuit).</p>
+<p class="panel">Le modèle de ce format n'est pas encore entraîné (assez de matchs nécessaires, entraînement chaque jour à 7 h).</p>
 {% elif prediction %}{% set pct = (prediction.probability * 100) | round(1) %}{% set m = prediction.model %}
 {% if not m.teams_help %}<p class="error" role="status">À niveau de joueur égal, la composition des équipes n'a pas d'effet mesurable sur les tournois les plus récents : le chiffre ci-dessous est indicatif.</p>{% endif %}
 <section class="panel proba">

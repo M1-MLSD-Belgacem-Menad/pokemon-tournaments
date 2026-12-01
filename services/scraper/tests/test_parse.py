@@ -112,3 +112,18 @@ def test_champs_vides_ou_null_nettoyes():
     ]
     team = parse_standings([{"player": "x", "placing": 1, "decklist": deck}])[0]["team"]
     assert team[0]["item"] == "Light Ball" and team[0]["moves"] == ["Protect"]
+
+
+def test_match_sans_player1():
+    # Forme réelle du tournoi 6b03dd7fe0b5cca158bbb988 : seul player2 est renseigné (bye).
+    seul = {"phase": 1, "round": 1, "winner": "gopal", "games": {}, "player2": "gopal"}
+    vide = {"phase": 1, "round": 1, "winner": 0, "games": {}}
+    assert parse_pairings([seul, vide]) == [
+        {
+            "phase": 1,
+            "round": 1,
+            "player1": "gopal",
+            "player2": None,
+            "winner": "gopal",
+        }
+    ]
