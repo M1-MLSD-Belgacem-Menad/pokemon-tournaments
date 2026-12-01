@@ -142,11 +142,7 @@ Jusqu'à six Pokémon parmi ceux du format : statistiques de base, winrate de ch
 
 Voir la section 8.
 
-![Créateur : Pokémon à ajouter et fiabilité des winrates](ml-createur-suggestions.png)
-
 ![Fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
-
-![Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
 ### Déploiement sur GKE
 
