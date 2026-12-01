@@ -134,7 +134,7 @@ Avec Incineroar et Rillaboom choisis, le créateur propose trois Pokémon à ajo
 
 ![Créateur d'équipe sur GKE](gke-createur.png)
 
-La page Face-à-face et la fiabilité des winrates sont décrites section 8 : leurs captures datent du 10 novembre (92 tournois), car la base de ce minikube de capture est trop petite pour entraîner le modèle.
+La page Face-à-face et la fiabilité des winrates sont décrites section 8 : leurs captures ont été prises le 1er décembre sur le même minikube, après un scraping de 105 tournois M-C et un entraînement du modèle par le CronJob `entrainement`.
 
 ### Déploiement sur GKE
 
