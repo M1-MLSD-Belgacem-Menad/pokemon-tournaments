@@ -136,7 +136,7 @@ Blocs d'équipe ajoutés à l'Elo, écart de log-loss sur le test (positif = pir
 
 - Les poids du modèle ne servent pas aux suggestions (section 5).
 - La page Face-à-face affiche la probabilité **à niveau de joueur égal** et, tant que `teams_help` est faux, un avertissement : la composition n'a pas d'effet mesurable, le chiffre est indicatif.
-- Le modèle est réentraîné chaque nuit. Si le scraping quotidien fait apparaître un effet des équipes (plus de tournois, plus d'historique par joueur), l'avertissement disparaît sans changer le code.
+- Le modèle est réentraîné chaque jour à 7 h. Si le scraping quotidien fait apparaître un effet des équipes (plus de tournois, plus d'historique par joueur), l'avertissement disparaît sans changer le code.
 
 **Winrates.** Sur les 233 Pokémon joués en M-C, 81 ont moins de 30 matchs et portent le badge « peu de données ». Aucun n'est plus affiché à « 100 % » sans intervalle. Les Pokémon les plus joués ont des intervalles d'environ ±1,3 point (Rillaboom : 49,0 %, entre 47,7 et 50,3 %, sur 5 776 matchs).
 
@@ -258,7 +258,7 @@ Code : `find_archetypes`, `kmeans` et `train_archetypes` dans `app/train.py` (en
 - **Reconnaître l'équipe en cours** : poids d'un Pokémon pour un archétype = IDF × coordonnée du centre. Le score d'une équipe est la somme des poids de ses Pokémon, calculée en SQL (`SUM … GROUP BY`) : l'API n'a pas besoin de NumPy. Si le meilleur score est le groupe « divers », le créateur n'affiche pas d'archétype.
 - **Top 8** : place ≤ 8, compté seulement dans les tournois d'au moins 32 joueurs.
 
-Le CronJob `entrainement` calcule les archétypes chaque nuit après le modèle de matchs, pour chaque format d'au moins 500 équipes, et remplace ceux du format dans une transaction. Sur les 92 tournois : 0,3 seconde.
+Le CronJob `entrainement` calcule les archétypes chaque jour à 7 h après le modèle de matchs, pour chaque format d'au moins 500 équipes, et remplace ceux du format dans une transaction. Sur les 92 tournois : 0,3 seconde.
 
 Routes : `GET /api/archetypes?format=` (liste, avec winrate, top 8 et intervalles de Wilson, Pokémon les plus joués) et `GET /api/archetypes/match?format=&pokemon=…` (archétype le plus proche, le suivant, et `indicative` sous trois Pokémon).
 
@@ -272,7 +272,7 @@ Routes : `GET /api/archetypes?format=` (liste, avec winrate, top 8 et intervalle
 
 ### Évaluation
 
-**Stabilité** (k = 12). Accord entre 5 relances sur toutes les données : indice de Rand ajusté 0,62. Entre la première et la seconde moitié chronologique des tournois : 0,43 à 0,48, et 58 à 67 % des archétypes de la première moitié se retrouvent dans la seconde (cosinus des centres ≥ 0,8). Environ 7 archétypes sur 12 sont solides (pluie Pelipper / Archaludon, sable Excadrill / Tyranitar, Distorsion Gardevoir / Indeedee, Whimsicott, Gengar / Incineroar) ; les autres bougent avec la méta et les zones floues. Les numéros d'archétypes changent donc d'une nuit à l'autre : l'interface n'affiche que les noms.
+**Stabilité** (k = 12). Accord entre 5 relances sur toutes les données : indice de Rand ajusté 0,62. Entre la première et la seconde moitié chronologique des tournois : 0,43 à 0,48, et 58 à 67 % des archétypes de la première moitié se retrouvent dans la seconde (cosinus des centres ≥ 0,8). Environ 7 archétypes sur 12 sont solides (pluie Pelipper / Archaludon, sable Excadrill / Tyranitar, Distorsion Gardevoir / Indeedee, Whimsicott, Gengar / Incineroar) ; les autres bougent avec la méta et les zones floues. Les numéros d'archétypes changent donc d'un jour à l'autre : l'interface n'affiche que les noms.
 
 **Équipe partielle** (ce que fait le créateur). Centres appris sur les 80 % de tournois les plus anciens, 654 équipes des tournois récents, n Pokémon tirés au hasard : part des cas où l'archétype trouvé est celui de l'équipe complète.
 

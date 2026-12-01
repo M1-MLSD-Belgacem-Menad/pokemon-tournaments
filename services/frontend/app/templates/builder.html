@@ -60,7 +60,7 @@
   {% if archetype.indicative %}<p class="meta">Avec moins de trois Pokémon, l'archétype n'est qu'une indication.</p>{% endif %}
   {% if archetype.runner_up and not archetype.runner_up.divers %}<p class="meta">Proche aussi de : {{ archetype.runner_up.name }}.</p>{% endif %}
 </div>
-<p class="meta">Archétypes : familles d'équipes du format trouvées par k-means sur leurs Pokémon, recalculées chaque nuit. Pourcentage après chaque Pokémon : part des équipes de l'archétype qui le jouent. Top 8 : tournois d'au moins 32 joueurs. Le winrate dépend aussi du niveau des joueurs qui choisissent l'archétype.</p>
+<p class="meta">Archétypes : familles d'équipes du format trouvées par k-means sur leurs Pokémon, recalculées chaque jour à 7 h. Pourcentage après chaque Pokémon : part des équipes de l'archétype qui le jouent. Top 8 : tournois d'au moins 32 joueurs. Le winrate dépend aussi du niveau des joueurs qui choisissent l'archétype.</p>
 {% endif %}
 {% if similar %}
 <h2>Équipes de tournoi les plus proches</h2>
