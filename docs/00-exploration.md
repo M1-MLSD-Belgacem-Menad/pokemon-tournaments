@@ -26,7 +26,6 @@ Relevé du 14 octobre 2026 sur le dossier `M1/Distribuée` (1 801 entrées). Qua
 |---|---|
 | `venv/` (1 621 fichiers) | Environnement virtuel Python |
 | `__pycache__/`, `.pytest_cache/` | Fichiers générés |
-| `.agent/skills/`, `postman/skills/` | Instructions d'outillage, sans lien avec le sujet |
 | `postman/` (collection « Car Rental ») | Requêtes de test du TP, sans consigne |
 | `~$an de projet Pokémon.docx` | Fichier verrou de Word |
 | `files.zip` | Ancienne copie de `main.py`, `test_main.py`, `requirements.txt` |

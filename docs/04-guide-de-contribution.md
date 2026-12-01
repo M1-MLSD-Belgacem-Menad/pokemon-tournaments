@@ -60,10 +60,10 @@ Exemples : `feat(scraper): extraire le top 16 d'une page de tournoi`, `ci: publi
 
 ## 7. Tests
 
-- `pytest` + `TestClient` de FastAPI, comme dans le TP (`test_main.py`).
+- `pytest` + `TestClient` de FastAPI.
 - Chaque route a au moins un test de cas nominal et un test d'erreur.
-- Le scraper est testé sur des fichiers HTML enregistrés, **jamais** sur le site réel.
-- Les tests qui touchent la base utilisent une base MySQL jetable (service `mysql` dans la CI) ou SQLite en mémoire si la requête le permet.
+- Le scraper est testé sur des réponses JSON enregistrées (Limitless, PokéAPI), **jamais** sur les sites réels.
+- Les tests qui touchent la base utilisent une base MySQL jetable (service `mysql` dans la CI).
 - Une PR qui casse un test n'est pas fusionnée ; on ne désactive pas un test pour passer.
 
 ## 8. Documentation
