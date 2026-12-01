@@ -32,17 +32,17 @@
 {% elif prediction %}{% set pct = (prediction.probability * 100) | round(1) %}{% set m = prediction.model %}
 {% if not m.teams_help %}<p class="error" role="status">À niveau de joueur égal, la composition des équipes n'a pas d'effet mesurable sur les tournois les plus récents : le chiffre ci-dessous est indicatif.</p>{% endif %}
 <section class="panel proba">
-  <p>À niveau de joueur égal, ton équipe a <strong>{{ pct }} %</strong> de chances de gagner.</p>
-  <div class="duel" style="--pct: {{ pct }}%" role="img" aria-label="{{ pct }} % contre {{ (100 - pct) | round(1) }} %"></div>
+  <p>À niveau de joueur égal, ton équipe a <strong>{{ pct | fr(1) }} %</strong> de chances de gagner.</p>
+  <div class="duel" style="--pct: {{ pct }}%" role="img" aria-label="{{ pct | fr(1) }} % contre {{ (100 - pct) | fr(1) }} %"></div>
   <h2>Ce qui pèse le plus</h2>
   <ul class="weights">
   {% for r in prediction.pokemon[:6] %}
     <li><span>{{ r.pokemon }} <span class="meta">({{ "ton équipe" if r.side == "a" else "adversaire" }})</span></span>
-    {% if r.known %}<strong class="{{ 'up' if (r.weight > 0) == (r.side == 'a') else 'down' }}">{{ "%+.2f" | format(r.weight) }}</strong>{% else %}<span class="meta">jamais vu en match</span>{% endif %}</li>
+    {% if r.known %}<strong class="{{ 'up' if (r.weight > 0) == (r.side == 'a') else 'down' }}">{{ r.weight | fr(2, true) }}</strong>{% else %}<span class="meta">jamais vu en match</span>{% endif %}</li>
   {% endfor %}
   </ul>
 </section>
-<p class="meta">Régression logistique en deux étages : le niveau des deux joueurs (Elo), puis un poids par Pokémon ; la probabilité affichée vient de la différence entre les sommes des poids des deux équipes, à niveau égal. Entraîné le {{ m.trained_at[:10] }} ; sur les {{ m.test_matches }} matchs des tournois les plus récents, gardés pour le test : log-loss {{ "%.3f" | format(m.log_loss) }} avec les équipes, {{ "%.3f" | format(m.elo_log_loss) }} avec le niveau des joueurs seul, 0.693 pour un pile ou face (plus bas = meilleur) ; écart dû aux équipes entre {{ "%+.3f" | format(m.delta_low) }} et {{ "%+.3f" | format(m.delta_high) }} (intervalle à 95 %). Score de Brier {{ "%.3f" | format(m.brier) }} (0.25), bon vainqueur dans {{ (m.accuracy * 100) | round | int }} % des cas. C'est une tendance, pas une certitude.</p>
+<p class="meta">Régression logistique en deux étages : le niveau des deux joueurs (Elo), puis un poids par Pokémon ; la probabilité affichée vient de la différence entre les sommes des poids des deux équipes, à niveau égal. Entraîné le {{ m.trained_at[:10] }} ; sur les {{ m.test_matches }} matchs des tournois les plus récents, gardés pour le test : log-loss {{ (m.log_loss) | fr(3) }} avec les équipes, {{ (m.elo_log_loss) | fr(3) }} avec le niveau des joueurs seul, 0,693 pour un pile ou face (plus bas = meilleur) ; écart dû aux équipes entre {{ (m.delta_low) | fr(3, true) }} et {{ (m.delta_high) | fr(3, true) }} (intervalle à 95 %). Score de Brier {{ (m.brier) | fr(3) }} (0,25), bon vainqueur dans {{ (m.accuracy * 100) | round | int }} % des cas. C'est une tendance, pas une certitude.</p>
 {% endif %}
 {% endif %}
 {% endblock %}

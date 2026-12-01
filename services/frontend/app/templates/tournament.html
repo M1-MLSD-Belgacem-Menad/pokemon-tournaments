@@ -62,7 +62,7 @@
 {% endif %}
 {% set podium = t.standings | selectattr("placement", "in", [1, 2, 3]) | list %}
 {% set rest = t.standings | rejectattr("placement", "in", [1, 2, 3]) | list %}
-{% if podium %}<p class="meta hint">Cliquer sur un joueur pour voir le détail de son équipe, puis à nouveau pour revenir au podium.</p>{% endif %}
+{% if podium %}<p class="meta hint">Cliquer sur un joueur pour voir le détail de son équipe, puis à nouveau pour la replier.</p>{% endif %}
 <div class="results">
   {% if podium %}<ol class="podium">{% for s in podium %}{{ player(s, true) }}{% endfor %}</ol>{% endif %}
   {% if rest %}<ol class="standings">{% for s in rest %}{{ player(s) }}{% endfor %}</ol>{% endif %}

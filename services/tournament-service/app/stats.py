@@ -1,4 +1,4 @@
-"""Statistiques de l'étape 3, calculées en SQL à la demande (pas de cache tant que ce n'est pas lent).
+"""Statistiques des tournois, calculées en SQL à la demande (pas de cache tant que ce n'est pas lent).
 
 Winrate = victoires / (victoires + défaites) ; les nuls ne comptent pas. Seuls les tournois scrapés
 ont des bilans : les tournois locaux (sans bilan) n'entrent pas dans les calculs. Chaque winrate est
@@ -73,7 +73,7 @@ def in_names(column: str, names: list[str]) -> tuple[str, list[str]]:
 
 
 def legal_pokemon(cur, format_code: str) -> list[str]:
-    """Décision 6 : un Pokémon est légal dans un format s'il a été joué dans un de ses tournois scrapés."""
+    """Un Pokémon est légal dans un format s'il a été joué dans un de ses tournois scrapés."""
     cur.execute(
         "SELECT DISTINCT pk.name FROM team_pokemon tp"
         " JOIN standing s ON s.id = tp.standing_id JOIN tournament t ON t.id = s.tournament_id"
@@ -167,7 +167,7 @@ def combination_stats(
     names: Names = [],  # noqa: B006
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
 ) -> list[dict]:
-    """Par paire de Pokémon d'une même équipe (définition de « combinaison », décision du 14/10)."""
+    """Par paire de Pokémon d'une même équipe (une combinaison = deux Pokémon présents ensemble dans une équipe)."""
     where_a, args_a = in_names("pa.name", names)
     where_b, args_b = in_names("pb.name", names)
     with conn.cursor() as cur:

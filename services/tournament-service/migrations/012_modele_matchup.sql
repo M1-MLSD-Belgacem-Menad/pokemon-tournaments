@@ -1,5 +1,6 @@
 -- Modèle de prédiction de matchs (docs/07-apprentissage.md) : une régression logistique par format,
 -- entraînée par `python -m app.train` (CronJob), lue par l'API sans scikit-learn.
+-- Le niveau des joueurs (Elo) est ajouté ensuite, par la migration 013.
 -- Les métriques sont celles du jeu de test (tournois les plus récents), avant le réentraînement sur tout.
 CREATE TABLE matchup_model (
   format_id      INT PRIMARY KEY,

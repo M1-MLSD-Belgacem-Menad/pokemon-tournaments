@@ -1,5 +1,5 @@
--- Étape 10 : équipes sauvegardées par les utilisateurs (user_id sans clé étrangère : il vit dans user_db).
--- Les Pokémon légaux d'un format ne sont pas stockés : ce sont ceux vus dans ses tournois scrapés (décision 6).
+-- Équipes sauvegardées par les utilisateurs (user_id sans clé étrangère : il vit dans user_db).
+-- Les Pokémon légaux d'un format ne sont pas stockés : ce sont ceux vus dans ses tournois scrapés.
 CREATE TABLE saved_team (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   user_id     INT          NOT NULL,

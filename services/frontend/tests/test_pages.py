@@ -618,11 +618,11 @@ def test_builder_affiche_les_winrates(stats_api):
     resp = TestClient(main.app).get(
         "/builder", params={"format": "F1", "p": ["X", "Y", "", "X"]}
     )
-    assert "83.3 %" in resp.text and "X + Y" in resp.text and "100.0 %" in resp.text
-    assert "Z 100.0 % (5)" in resp.text  # matchup
-    assert '<td class="num strong rate" style="--w: 83.3">83.3 %</td>' in resp.text
+    assert "83,3 %" in resp.text and "X + Y" in resp.text and "100,0 %" in resp.text
+    assert "Z 100,0 % (5)" in resp.text  # matchup
+    assert '<td class="num strong rate" style="--w: 83.3">83,3 %</td>' in resp.text
     assert (
-        '<td class="num strong rate low" style="--w: 40.0">40.0 %</td>' in resp.text
+        '<td class="num strong rate low" style="--w: 40.0">40,0 %</td>' in resp.text
     )  # < 50 % : jauge rouge
     assert '<span class="type t-water">Eau</span>' in resp.text
     assert '<td class="num strong">21</td>' in resp.text  # total des statistiques de X
@@ -692,18 +692,18 @@ def test_face_a_face(stats_api):
         "/versus", params={"format": "F1", "a": ["X", "W"], "b": ["Y", "Z"]}
     )
     assert (
-        "À niveau de joueur égal, ton équipe a <strong>62.0 %</strong> de chances"
+        "À niveau de joueur égal, ton équipe a <strong>62,0 %</strong> de chances"
         in resp.text
     )
     assert (
-        '<strong class="up">-0.40</strong>' in resp.text
+        '<strong class="up">-0,40</strong>' in resp.text
     )  # poids négatif chez l'adversaire : bon pour moi
     assert "jamais vu en match" in resp.text
     assert (
-        "log-loss 0.671 avec les équipes, 0.665 avec le niveau des joueurs seul, 0.693"
+        "log-loss 0,671 avec les équipes, 0,665 avec le niveau des joueurs seul, 0,693"
         in resp.text
     )
-    assert "entre -0.012 et -0.001" in resp.text
+    assert "entre -0,012 et -0,001" in resp.text
     assert "pas d'effet mesurable" not in resp.text
     stats_api[0]["http://api/api/predict?format=F1&a=X&b=Y&b=Z"]["model"][
         "teams_help"
@@ -802,7 +802,7 @@ def test_fiche_pokemon_en_pourcentages(fiche_api):
     assert resp.status_code == 200
     html = resp.text
     assert "<strong>25 %</strong> des 42 équipes" in html
-    assert "<strong>60.0 %</strong> (30-20)" in html
+    assert "<strong>60,0 %</strong> (30-20)" in html
     assert (
         '<li style="--pct: 90%"><span>Follow Me</span><strong>90 %</strong></li>'
         in html
@@ -871,7 +871,7 @@ def test_builder_archetype(stats_api):
     resp = client.get("/builder", params={"format": "F1", "p": ["X", "Y"]}).text
     assert "<strong>X / Y</strong>" in resp and "120 équipes, 8 % du format" in resp
     assert (
-        "Winrate : <strong>53.1 %</strong>" in resp
+        "Winrate : <strong>53,1 %</strong>" in resp
         and "Top 8 : <strong>18 %</strong>" in resp
     )
     assert (
@@ -905,3 +905,11 @@ def test_erreur_4xx_sans_json_objet(monkeypatch, raw):
 
     monkeypatch.setattr(main.urllib.request, "urlopen", refuse)
     assert main.api_post("http://api/x", {}) == (400, {"detail": "erreur"})
+
+
+def test_filtre_fr_virgule_decimale():
+    assert main.fr(62.04, 1) == "62,0"
+    assert main.fr(83.33, 1) == "83,3"
+    assert main.fr(52.4) == "52"
+    assert main.fr(-0.0123, 3, True) == "-0,012"
+    assert main.fr(0.5, 2, True) == "+0,50"

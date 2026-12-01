@@ -47,7 +47,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
-          # Mesures sur minikube avec 25 tournois (pic mesuré 63 Mo ; bcrypt consomme du CPU à la connexion) ; limite mémoire autour de 2,5 fois le pic.
+          # Mesures sur minikube avec 25 tournois (pic mesuré 63 Mo ; bcrypt consomme du CPU à la connexion) ; limite mémoire soit 3,0 fois le pic (192 Mo).
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { cpu: 500m, memory: 192Mi }

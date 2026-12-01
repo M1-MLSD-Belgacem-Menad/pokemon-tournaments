@@ -48,7 +48,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
-          # Mesures sur minikube avec 25 tournois (pic mesuré 81 Mo, imports compris) ; limite mémoire autour de 2,5 fois le pic.
+          # Mesures sur minikube avec 25 tournois (pic mesuré 81 Mo, imports compris) ; limite mémoire soit 3,2 fois le pic (256 Mo).
           resources:
             requests: { cpu: 100m, memory: 96Mi }
             limits: { cpu: 1, memory: 256Mi }

@@ -1,4 +1,4 @@
--- Étape 9 : statistiques de base des espèces et détails des attaques, depuis PokéAPI.
+-- Statistiques de base des espèces et détails des attaques, depuis PokéAPI.
 -- Une espèce sans ligne ici, ou une attaque sans catégorie, n'est pas encore enrichie.
 CREATE TABLE pokemon_stats (
   pokemon_id  INT      PRIMARY KEY,

@@ -29,7 +29,8 @@ spec:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities: { drop: [ALL] }
-              # Pic non mesuré. Un import complet de 25 tournois (130 joueurs au plus) est passé sous cette limite sur kind.
+              # Pic non mesuré, seulement borné : un import complet de 25 tournois (130 joueurs au plus) s'est terminé sans que
+              # la limite l'arrête sur kind. La marge n'est donc pas connue.
               resources:
                 requests: { cpu: 50m, memory: 64Mi }
                 limits: { cpu: 500m, memory: 256Mi }
