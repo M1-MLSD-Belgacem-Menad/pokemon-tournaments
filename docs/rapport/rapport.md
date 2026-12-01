@@ -34,7 +34,7 @@ Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur pr
 - **gRPC pour l'import interne, REST pour le navigateur.** L'import d'un tournoi est un gros message structuré, envoyé par un seul client connu : un contrat Protocol Buffers (proto3) typé et un RPC unaire `Import` valent mieux qu'un JSON non vérifié. Le navigateur, lui, parle HTTP et JSON, donc REST. Les messages gRPC acceptés par le serveur vont jusqu'à 64 Mo (la limite par défaut de 4 Mo est trop basse pour un gros tournoi).
 - **Une base par service, une seule instance MySQL.** Chaque service a son schéma (`tournament_db`, `user_db`) et un compte MySQL limité à ce schéma. Il n'existe aucune clé étrangère entre les deux bases : `created_by` et `user_id` sont des références logiques (migrations 008 et 009). Une seule instance économise la mémoire d'un minikube de 4 Go.
 - **JWT sans état.** Le `user-service` signe un JWT HS256 (claims `sub` et `exp`, validité de 24 h) ; le `tournament-service` le valide localement avec la clé partagée, sans appel réseau. Contrepartie : un JWT émis reste valable jusqu'à son expiration, il n'y a pas de révocation.
-- **Ingress plutôt qu'un service mesh.** Un mesh (Istio, Linkerd) apporterait le mTLS entre services, mais ajoute un proxy par pod et un plan de contrôle, trop lourds pour la mémoire disponible. Le mTLS n'est donc pas fait. Il est remplacé par des NetworkPolicy en refus par défaut avec des listes blanches, et par un jeton interne sur les routes `/internal/*` et sur l'appel gRPC.
+- **Ingress plutôt qu'un service mesh.** Un mesh (Istio, Linkerd) apporterait le mTLS entre services, mais ajoute un proxy par pod et un plan de contrôle, trop lourds pour la mémoire disponible. Le mTLS n'est donc pas fait. Son absence est compensée (sans chiffrement) par des NetworkPolicy en refus par défaut avec des listes blanches, et par un jeton interne sur les routes `/internal/*` et sur l'appel gRPC.
 
 **Flux de bout en bout**
 
@@ -49,9 +49,9 @@ Le modèle de données est au schéma 4 (section 11). Les migrations SQL numéro
 
 Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La section `images` de `kustomization.yaml` fixe le compte Docker Hub et la version ; un `configMapGenerator` fabrique la ConfigMap `mysql-initdb` (script de création de `user_db`).
 
-- **Ingress** `networking.k8s.io/v1`, servi par le contrôleur ingress-nginx qui joue le rôle d'API gateway : routage L7 par préfixe (`/api/auth` vers le `user-service`, `/api` vers le `tournament-service`, `/` vers le frontend), terminaison TLS avec le Secret `pokemon-tls`, redirection du HTTP vers le HTTPS (308). `/internal/` n'a aucune règle : la requête tombe sur le frontend, qui répond 404. Un second Ingress, `gateway-auth`, limite `/api/auth/login` et `/login` (`pathType: Exact`) à 20 requêtes par minute (`limit-rpm`, `limit-burst-multiplier` à 1).
+- **Ingress** `networking.k8s.io/v1`, servi par le contrôleur ingress-nginx qui joue le rôle d'API gateway : routage L7 par préfixe (`/api/auth` vers le `user-service`, `/api` vers le `tournament-service`, `/` vers le frontend), terminaison TLS avec le Secret `pokemon-tls`, redirection du HTTP vers le HTTPS (308). `/internal/` n'a aucune règle : la requête tombe sur le frontend, qui répond 404. Un second Ingress, `gateway-auth`, limite `/api/auth/login` et `/login` (`pathType: Exact`) à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 (`limit-rpm`, `limit-burst-multiplier` à 1).
 - **Deployments** : 2 réplicas pour `frontend`, `user-service` et `tournament-service` ; Services de type ClusterIP (8000, plus 50051 pour le gRPC). Le `tournament-service` et le `user-service` attendent MySQL dans un initContainer `wait-mysql`.
-- **Sondes** : `startupProbe` (laisse le temps aux migrations), `readinessProbe` sur `/ready` (fait un `SELECT 1` sur la base) et `livenessProbe` sur `/health` (sans accès à la base).
+- **Sondes** du `tournament-service` et du `user-service` : `startupProbe` (laisse le temps aux migrations), `readinessProbe` sur `/ready` (fait un `SELECT 1` sur la base) et `livenessProbe` sur `/health` (sans accès à la base). Le frontend, sans base, n'a que `/health`.
 - **MySQL** : un Deployment à 1 réplique en stratégie `Recreate` (le volume `ReadWriteOnce` ne se monte qu'une fois), avec le PVC `mysql-data` de 1 Gi.
 - **Secrets** : `app-secrets` (mots de passe, `JWT_SECRET`, `INTERNAL_TOKEN`) est créé à la main depuis `.env`, jamais dans le dépôt, et lu par `secretKeyRef`. `pokemon-tls` contient le certificat auto-signé.
 - **CronJobs** `scraper` (0 6 * * *) et `entrainement` (0 7 * * *) : `timeZone: Europe/Paris`, `concurrencyPolicy: Forbid`, `backoffLimit: 0`.
@@ -73,7 +73,7 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 | Limite de débit | Voir la section 3 (Ingress `gateway-auth`) : au-delà, réponse 503. |
 | Trivy | Dans la CI, figé par empreinte `sha256` : manifestes rendus sans alerte HIGH ou CRITICAL, images sans faille HIGH ou CRITICAL qui a un correctif (bloquant au tag de version seulement, car l'image Python de base est parfois reconstruite plusieurs jours après le correctif Debian). |
 | Registre Docker Hub | Double authentification et un seul jeton d'accès, `github-ci`, limité à « Repo Read & Write », qui expire le 1er mars 2027. |
-| CI | `permissions: contents: read` ; les actions du job `publish` (qui détient le jeton Docker Hub) sont figées par SHA de commit. |
+| CI | `permissions: contents: read` ; les actions tierces du job `publish` (QEMU, Buildx, login Docker Hub), qui manipulent le jeton Docker Hub, sont figées par SHA de commit. |
 
 ![Double authentification activée sur Docker Hub](docker_2fa.png)
 
@@ -104,7 +104,9 @@ Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 
 
 Le 18 novembre, la version 0.8.0 a été déployée (smoke test 19/19 à l'époque) ; le 1er décembre, la version 1.0.1 a passé le smoke test 27/27 sur GKE. Le cluster est détruit après chaque série de captures (`terraform destroy`) : il coûte environ 0,15 $ de l'heure. Tant qu'il tourne, l'application est joignable par son adresse publique ; l'équilibreur est limité à notre adresse IP (`loadBalancerSourceRanges`, section GKE du README).
 
-`gke-cluster.png` montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public.
+`gke-smoke-test.png` montre la sortie du smoke test du 1er décembre sur le cluster GKE (contexte `gke_…`, images 1.0.1) : 27 vérifications sur 27. `gke-cluster.png` (18 novembre, version 0.8.0) montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public.
+
+![Smoke test 27/27 sur GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
 
 ![Cluster GKE : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
 
@@ -187,10 +189,10 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 | 14 | Un deuxième service relié | Frontend vers les deux API, scraper vers `tournament-service`, JWT du `user-service` validé par le `tournament-service` | schéma 1, `app-tournoi.png` (données importées), `services/frontend/app/main.py` |
 | 16 | Une base de données | MySQL 8.4, PVC `mysql-data`, un schéma et un compte par service, migrations numérotées | `minikube-ressources.png` (PVC `Bound`), schéma 4 (ci-dessous), `services/*/migrations/` |
 | 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | `minikube-smoke-test.png`, `docker_2fa.png`, `docker_jetons.png`, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
-| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | `gke-cluster.png`, `infra/gke/` |
+| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | `gke-smoke-test.png`, `gke-cluster.png`, `infra/gke/` |
 | Bonus | gRPC | `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat proto3 | `gke-cluster.png` (Job du scraper terminé), `minikube-smoke-test.png` (port 50051 fermé au frontend), `tests/test_grpc.py` des deux services |
 
-Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés étrangères en trait plein, références logiques sans clé étrangère en pointillé rouge.
+Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés étrangères en trait plein, références logiques sans clé étrangère en pointillé rouge, clés étrangères vers les tables de référence (regroupées) en pointillé gris.
 
 ![Schéma 4 : modèle de données](schemas/4-donnees.png)
 
