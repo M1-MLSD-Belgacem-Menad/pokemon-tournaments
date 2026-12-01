@@ -61,7 +61,7 @@ spec:
                 secretKeyRef: { name: app-secrets, key: USER_DB_PASSWORD }
           ports:
             - containerPort: 3306
-          # Sondes en TCP (127.0.0.1) : pendant l'initdb du premier démarrage, le serveur temporaire n'écoute
+          # Sondes de type exec (mysqladmin ping sur 127.0.0.1, donc par TCP) : pendant l'initdb du premier démarrage, le serveur temporaire n'écoute
           # que sur son socket et ne doit pas être déclaré prêt.
           # Premier démarrage (initdb) : jusqu'à 10 minutes avant que la sonde de démarrage échoue.
           startupProbe:
