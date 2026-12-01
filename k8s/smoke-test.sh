@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Vérifie un déploiement de k8s/ sur le cluster visé par kubectl (minikube, kind en CI, GKE) :
-# pods prêts, gateway en HTTPS, /internal/ fermé, NetworkPolicy, droits des comptes de service, Pod Security.
+# pods prêts, gateway en HTTPS, /internal/ fermé, limite de débit de la connexion, NetworkPolicy,
+# droits des comptes de service, Pod Security.
 # Prérequis : kubectl apply -k k8s/ fait, ingress-nginx installé. Pas besoin de /etc/hosts ni de tunnel.
 # Usage : k8s/smoke-test.sh
 set -euo pipefail
@@ -67,6 +68,15 @@ check "API des comptes (mauvais identifiants)" 401 "$(status POST "https://$HOST
   -H 'Content-Type: application/json' -d '{"username": "personne", "password": "mauvais"}')"
 check "HTTP redirigé vers HTTPS" 308 "$(status GET "http://$HOST:$HTTP_PORT/")"
 check "/internal/import fermé depuis l'extérieur" 404 "$(status POST "https://$HOST:$HTTPS_PORT/internal/import")"
+# Limite de débit de la connexion (Ingress gateway-auth : 20 requêtes/minute + rafale de 20) : en dernier,
+# car l'adresse reste bloquée jusqu'à une minute (l'attente du début de script s'en accommode au relancement).
+refused=0
+for _ in $(seq 40); do
+  code=$(status POST "https://$HOST:$HTTPS_PORT/api/auth/login" -H 'Content-Type: application/json' \
+    -d '{"username": "personne", "password": "mauvais"}')
+  if [ "$code" = 503 ]; then refused=$((refused + 1)); fi
+done
+check "rafale de 40 connexions : au moins une refusée (503)" oui "$([ "$refused" -gt 0 ] && echo oui || echo non)"
 
 echo "NetworkPolicy"
 check "frontend -> mysql:3306" bloqué "$(connect frontend mysql 3306)"
@@ -76,10 +86,17 @@ check "tournament-service -> mysql:3306" ouvert "$(connect tournament-service my
 check "user-service -> mysql:3306" ouvert "$(connect user-service mysql 3306)"
 
 echo "Droits et utilisateurs"
+can_i() { # can_i <compte> <verbe> <ressource> : yes ou no
+  kubectl auth can-i --as="system:serviceaccount:$NS:$1" "$2" "$3" -n "$NS" || true
+}
 for sa in frontend tournament-service user-service scraper; do
-  check "compte $sa : lire les secrets" no \
-    "$(kubectl auth can-i --as="system:serviceaccount:$NS:$sa" get secrets -n "$NS" || true)"
+  check "compte $sa : lire les secrets" no "$(can_i "$sa" get secrets)"
 done
+# lecteur : lecture seule des pods et de leurs logs, rien d'autre (moindre privilège).
+check "compte lecteur : lister les pods" yes "$(can_i lecteur list pods)"
+check "compte lecteur : lire les logs" yes "$(can_i lecteur get pods/log)"
+check "compte lecteur : supprimer des pods" no "$(can_i lecteur delete pods)"
+check "compte lecteur : lire les secrets" no "$(can_i lecteur get secrets)"
 for d in frontend tournament-service user-service; do
   check "$d tourne en nobody" 65534 "$(kubectl -n "$NS" exec "deploy/$d" -c "$d" -- id -u)"
 done
