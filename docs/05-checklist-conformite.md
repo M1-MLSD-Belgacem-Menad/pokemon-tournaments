@@ -8,7 +8,7 @@
 - [x] T-02 gRPC sur au moins un appel (bonus) (scraper vers tournament-service, `TournamentImporter.Import`)
 - [x] T-13 Services écrits en Python
 - [x] T-04, T-15 Chaque service a un Dockerfile qui construit sans erreur (construits par la CI à chaque PR)
-- [x] T-05 Chaque image est publiée sur Docker Hub avec un tag de version (les quatre dépôts `belgacemmenad/pokemon-*` ont les étiquettes `1.0.0` et `1.0.1`, publiées par la CI aux tags `v1.0.0` et `v1.0.1`)
+- [x] T-05 Chaque image est publiée sur Docker Hub avec un tag de version (les quatre dépôts `belgacemmenad/pokemon-*` ont les étiquettes `1.0.0`, `1.0.1` et `1.0.2`, publiées par la CI aux tags correspondants)
 - [x] T-05 Chaque service a un Deployment et un Service Kubernetes, appliqués sur minikube sans erreur : API et frontend en Deployment + Service, scraper et entraînement en CronJob sans Service (smoke test 27/27 sur minikube avec les images 1.0.1 le 1er déc. ; sur GKE : 19/19 le 18 nov. avec la version 0.8.0, 27/27 le 1er déc. avec la 1.0.1)
 - [x] T-06 Une gateway (Ingress ou service mesh) route vers les services (HTTPS, HTTP redirigé, `/internal/` en 404, vérifié le 15 oct.)
 - [x] T-07 Deux services communiquent entre eux dans le cluster (frontend vers les deux API, scraper vers tournament-service)
@@ -42,7 +42,7 @@
 - [x] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, version rendue `v1.0.1`)
 - [ ] L-03 Captures individuelles des labs Google de la colonne MLSD (profil Skills Boost) pour chaque membre du binôme **[à faire par chaque membre]**
 - [ ] L-04 Rapports additionnels sur les deux derniers labs Google
-- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.0.1]**
+- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.0.2]**
 - [ ] L-06 Envoyé par mail à l'adresse de P26
 - [ ] L-07, L-08 Liens GitHub et Docker Hub renseignés dans le fichier de suivi « TPs / Evaluation projet »
 - [ ] D-02 Envoyé avant le **27 décembre 2026** (Master MLSD)
@@ -53,7 +53,7 @@
 - [x] Clone propre du dépôt sur une autre machine (ou dossier vide) (14 oct., tests verts)
 - [x] `docker compose up --build` démarre tout, l'appli est utilisable (vérifié le 1er déc. sur un clone propre : 4 services `healthy`, scraper, entraînement, pages, création de compte et saisie d'un tournoi ; version v1.0.0 puis v1.0.1)
 - [x] Le déploiement minikube suit le README à la lettre, sans étape manquante (vérifié le 1er déc. sur un minikube neuf, images Docker Hub : smoke test vert du premier coup, 27/27 avec la v1.0.1)
-- [x] CI verte sur le dernier commit de `main` (commit `fe67107` et tag `v1.0.1`, exécutions du 1er déc. réussies ; à revérifier après chaque fusion)
-- [x] Tags `v1.0.0` puis `v1.0.1` (correctif du scraper) et GitHub Releases correspondantes ; `newTag` à jour dans `k8s/kustomization.yaml`
+- [x] CI verte sur le dernier commit de `main` (tag `v1.0.2`, exécutions du 1er déc. réussies ; à revérifier après chaque fusion)
+- [x] Tags `v1.0.0`, `v1.0.1` (correctif du scraper) puis `v1.0.2` (retouches d'affichage) et GitHub Releases correspondantes ; `newTag` à jour dans `k8s/kustomization.yaml`
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
-- [x] README à jour avec la version rendue v1.0.1 ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face, minikube, Docker Hub)
+- [x] README à jour avec la version rendue v1.0.2 ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face, minikube, Docker Hub)
