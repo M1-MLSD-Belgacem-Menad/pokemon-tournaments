@@ -9,12 +9,12 @@
 - [x] T-13 Services écrits en Python
 - [x] T-04, T-15 Chaque service a un Dockerfile qui construit sans erreur (construits par la CI à chaque PR)
 - [x] T-05 Chaque image est publiée sur Docker Hub avec un tag de version (les quatre dépôts `belgacemmenad/pokemon-*` ont les étiquettes `1.0.0` et `1.0.1`, publiées par la CI aux tags `v1.0.0` et `v1.0.1`)
-- [x] T-05 Chaque service a un Deployment et un Service Kubernetes, appliqués sur minikube sans erreur (vérifié sur minikube le 15 oct. ; sur GKE le 18 nov., smoke test 19/19)
+- [x] T-05 Chaque service a un Deployment et un Service Kubernetes, appliqués sur minikube sans erreur : API et frontend en Deployment + Service, scraper et entraînement en CronJob sans Service (smoke test 27/27 sur minikube avec les images 1.0.1 le 1er déc. ; sur GKE : 19/19 le 18 nov. avec la version 0.8.0, 27/27 le 1er déc. avec la 1.0.1)
 - [x] T-06 Une gateway (Ingress ou service mesh) route vers les services (HTTPS, HTTP redirigé, `/internal/` en 404, vérifié le 15 oct.)
 - [x] T-07 Deux services communiquent entre eux dans le cluster (frontend vers les deux API, scraper vers tournament-service)
 - [x] T-08, T-14 MySQL tourne dans le cluster (ou dans un cloud) avec un volume persistant (données conservées après suppression du pod, 15 oct.)
-- [x] T-10 Sécurité : RBAC, et au moins un parmi mTLS, sécurisation du registre, HTTPS, outil de contrôle (RBAC avec un compte `lecteur` en lecture seule, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy en CI, jeton interne (REST et gRPC), limite de débit sur les deux chemins de connexion, permissions minimales de la CI, 2FA et jeton Repo Read & Write sur Docker Hub : captures `docker_2fa.png` et `docker_jetons.png`. mTLS non fait, justifié dans le rapport. Le lot RBAC, jeton interne et limite de débit est sur la branche `securite-cluster`, **à fusionner**)
-- [x] T-11 Déploiement cloud (bonus) : cluster GKE créé par Terraform, `k8s/smoke-test.sh` vert sur GKE le 18 nov., captures `docs/rapport/gke-*.png`, cluster détruit ensuite
+- [x] T-10 Sécurité : RBAC, et au moins un parmi mTLS, sécurisation du registre, HTTPS, outil de contrôle (RBAC avec un compte `lecteur` en lecture seule, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy en CI, jeton interne (REST et gRPC), limite de débit sur les deux chemins de connexion, permissions minimales de la CI, 2FA et jeton Repo Read & Write sur Docker Hub : captures `docker_2fa.png` et `docker_jetons.png`. mTLS non fait, justifié dans le rapport.)
+- [x] T-11 Déploiement cloud (bonus) : cluster GKE créé par Terraform, `k8s/smoke-test.sh` vert sur GKE (19/19 le 18 nov., 27/27 sur la version 1.0.1 le 1er déc.), captures `docs/rapport/gke-*.png`, cluster détruit ensuite
 - [x] T-16 Tout le code est sur GitHub
 - [x] T-17 Les résultats viennent d'un scraper en Python
 - [x] T-19 Pas de dépendance injustifiée (chaque bibliothèque des `pyproject.toml` sert) (vérifié le 14 oct.)
@@ -33,16 +33,16 @@
 - [x] E-01 Aucune logique métier dans le frontend
 - [x] E-02 Le scraping tourne hors du service web (job dédié) (CronJob)
 - [x] E-03 Chaque service n'accède qu'à ses propres données (un schéma et un compte MySQL par service)
-- [x] E-06 Aucune configuration ni secret en dur ; tout passe par variables d'environnement, ConfigMaps et Secrets
+- [x] E-06 Aucune configuration ni secret en dur ; tout passe par variables d'environnement, Secrets et une ConfigMap (script d'initialisation de MySQL)
 - [x] E-10 Documentation d'API accessible (`/docs`)
 
 ## Livrables (P26, EVM, EVC, PROG, TPS)
 
 - [x] L-01 Dépôt GitHub accessible au correcteur (dépôt public, vérifié le 1er déc. par l'API GitHub)
-- [ ] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, rédigé le 1er déc. ; **à relire une fois `v1.0.0` posé**)
+- [x] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, version rendue `v1.0.1`)
 - [ ] L-03 Captures individuelles des labs Google de la colonne MLSD (profil Skills Boost) pour chaque membre du binôme **[à faire par chaque membre]**
 - [ ] L-04 Rapports additionnels sur les deux derniers labs Google
-- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler après la version v1.0.0]**
+- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.0.1]**
 - [ ] L-06 Envoyé par mail à l'adresse de P26
 - [ ] L-07, L-08 Liens GitHub et Docker Hub renseignés dans le fichier de suivi « TPs / Evaluation projet »
 - [ ] D-02 Envoyé avant le **27 décembre 2026** (Master MLSD)
@@ -51,9 +51,9 @@
 ## Vérification « comme le correcteur » [Reco]
 
 - [x] Clone propre du dépôt sur une autre machine (ou dossier vide) (14 oct., tests verts)
-- [ ] `docker compose up --build` démarre tout, l'appli est utilisable **[vérifié sur un clone propre le 14 oct., à refaire sur la version rendue]**
-- [ ] Le déploiement minikube suit le README à la lettre, sans étape manquante **[à refaire sur la version rendue]**
-- [x] CI verte sur le dernier commit de `main` (commit `eb75ae1`, exécution du 1er déc. réussie ; à revérifier après chaque fusion)
+- [x] `docker compose up --build` démarre tout, l'appli est utilisable (vérifié le 1er déc. sur un clone propre : 4 services `healthy`, scraper, entraînement, pages, création de compte et saisie d'un tournoi ; version v1.0.0 puis v1.0.1)
+- [x] Le déploiement minikube suit le README à la lettre, sans étape manquante (vérifié le 1er déc. sur un minikube neuf, images Docker Hub : smoke test vert du premier coup, 27/27 avec la v1.0.1)
+- [x] CI verte sur le dernier commit de `main` (commit `fe67107` et tag `v1.0.1`, exécutions du 1er déc. réussies ; à revérifier après chaque fusion)
 - [x] Tags `v1.0.0` puis `v1.0.1` (correctif du scraper) et GitHub Releases correspondantes ; `newTag` à jour dans `k8s/kustomization.yaml`
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
-- [ ] README à jour avec la version rendue ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face et fiabilité, version 1.0.0)
+- [x] README à jour avec la version rendue v1.0.1 ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face, minikube, Docker Hub)
