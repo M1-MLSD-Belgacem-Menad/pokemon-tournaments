@@ -32,3 +32,38 @@ spec:
               service:
                 name: frontend
                 port: { number: 8000 }
+---
+# Limite de débit sur la connexion seule (parade au bruteforce de mots de passe) : par adresse IP, 20 requêtes
+# par minute, avec une rafale tolérée de 20 requêtes de plus (limit-burst-multiplier 1) ; au-delà, ingress-nginx
+# répond 503. Deux chemins, un seul compteur : POST /api/auth/login (user-service) et /login, la page du frontend
+# dont le formulaire appelle le même user-service en interne (sans cette règle, la limite se contournerait).
+# Même hôte et même TLS que `gateway` ; le chemin Exact l'emporte sur les Prefix /api/auth et /, qui gardent
+# tout le reste.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway-auth
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rpm: "20"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "1"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [pokemon.local]
+      secretName: pokemon-tls
+  rules:
+    - host: pokemon.local
+      http:
+        paths:
+          - path: /api/auth/login
+            pathType: Exact
+            backend:
+              service:
+                name: user-service
+                port: { number: 8000 }
+          - path: /login
+            pathType: Exact
+            backend:
+              service:
+                name: frontend
+                port: { number: 8000 }

@@ -67,6 +67,10 @@ spec:
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef: { name: app-secrets, key: JWT_SECRET }
+            # Jeton des routes /internal/* : le scraper l'envoie dans X-Internal-Token.
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN }
           ports:
             - { name: http, containerPort: 8000 }
             - { name: grpc, containerPort: 50051 }  # import des tournois par le scraper

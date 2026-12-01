@@ -6,6 +6,7 @@ from concurrent import futures
 import grpc
 from google.protobuf.json_format import MessageToDict
 
+from app.auth import internal_token_ok
 from app.db import connect
 from app.importer import store_import
 from app.schemas import TournamentImport
@@ -18,6 +19,10 @@ MAX_MESSAGE = [("grpc.max_receive_message_length", 64 * 1024 * 1024)]
 
 class TournamentImporter(services.TournamentImporterServicer):
     def Import(self, request, context):
+        # Même jeton que les routes REST /internal : protège aussi sans NetworkPolicy appliquée.
+        token = dict(context.invocation_metadata()).get("x-internal-token", "")
+        if not internal_token_ok(token):
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "jeton interne invalide")
         # Garde les listes vides et les 0 : seuls les champs `optional` absents manquent.
         data = MessageToDict(
             request,

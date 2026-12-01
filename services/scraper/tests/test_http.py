@@ -78,6 +78,7 @@ def run_main(monkeypatch):
 
     monkeypatch.setenv("TOURNAMENT_API_URL", "http://api")
     monkeypatch.setenv("TOURNAMENT_GRPC_TARGET", "grpc:1")
+    monkeypatch.setenv("INTERNAL_TOKEN", "jeton")
     monkeypatch.setattr(scraper, "scrape", scrape)
     monkeypatch.setattr(scraper, "enrich", lambda api_url: None)
     monkeypatch.setattr(
@@ -100,3 +101,9 @@ def test_main_un_echec_n_arrete_pas_les_suivants_et_sort_en_1(run_main):
 
 def test_main_sans_echec_sort_en_0(run_main):
     assert run_main("a", "c") == (0, ["a", "c"])
+
+
+def test_main_sans_jeton_interne_echoue_tout_de_suite(run_main, monkeypatch):
+    monkeypatch.delenv("INTERNAL_TOKEN")
+    with pytest.raises(KeyError):
+        run_main("a")

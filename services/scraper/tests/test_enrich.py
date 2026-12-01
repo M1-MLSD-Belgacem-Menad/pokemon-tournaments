@@ -56,16 +56,20 @@ def api(monkeypatch):
 
     def get(url, **kwargs):
         if url == "http://api/internal/enrich/missing":
+            assert kwargs["headers"] == {"X-Internal-Token": "jeton"}
             return FakeResponse(missing)
+        assert "X-Internal-Token" not in kwargs["headers"]  # jamais envoyé à PokéAPI
         path = url.removeprefix(scraper.POKEAPI + "/")
         return (
             FakeResponse(POKEAPI[path]) if path in POKEAPI else FakeResponse(None, 404)
         )
 
     def post(url, json, **kwargs):
+        assert kwargs["headers"] == {"X-Internal-Token": "jeton"}
         sent.append((url, json))
         return FakeResponse({k: len(v) for k, v in json.items()})
 
+    monkeypatch.setenv("INTERNAL_TOKEN", "jeton")
     monkeypatch.setattr(scraper.requests, "get", get)
     monkeypatch.setattr(scraper.requests, "post", post)
     monkeypatch.setattr(scraper, "POKEAPI_DELAY", 0)

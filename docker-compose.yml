@@ -27,6 +27,7 @@ services:
       DB_PASSWORD: ${TOURNAMENT_DB_PASSWORD}
       DB_NAME: tournament_db
       JWT_SECRET: ${JWT_SECRET:?à définir dans .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?à définir dans .env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -82,6 +83,7 @@ services:
     environment:
       TOURNAMENT_API_URL: http://tournament-service:8000
       TOURNAMENT_GRPC_TARGET: tournament-service:50051
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?à définir dans .env}
       SCRAPE_LIMIT: ${SCRAPE_LIMIT:-5}
     depends_on:
       tournament-service:

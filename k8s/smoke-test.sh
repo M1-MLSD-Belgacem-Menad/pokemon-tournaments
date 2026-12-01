@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Vérifie un déploiement de k8s/ sur le cluster visé par kubectl (minikube, kind en CI, GKE) :
-# pods prêts, gateway en HTTPS, /internal/ fermé, NetworkPolicy, droits des comptes de service, Pod Security.
+# pods prêts, gateway en HTTPS, /internal/ fermé, limite de débit de la connexion, NetworkPolicy,
+# droits des comptes de service, Pod Security.
 # Prérequis : kubectl apply -k k8s/ fait, ingress-nginx installé. Pas besoin de /etc/hosts ni de tunnel.
 # Usage : k8s/smoke-test.sh
 set -euo pipefail
@@ -54,19 +55,36 @@ port_forward=$!
 trap 'rm -f "$port_forward_log"; kill "$port_forward" 2>/dev/null || true' EXIT
 # Juste après un déploiement, nginx répond 404 le temps de charger la règle de l'Ingress, puis 503
 # tant qu'il n'a pas les adresses des pods prêts : on attend que les trois services répondent (1 min max).
+# /api/auth/me sans jeton (401) sonde le user-service sans toucher à la limite de débit de la connexion :
+# la rafale plus bas est la seule série de requêtes de connexion.
 for _ in $(seq 30); do
   codes="$(status GET "https://$HOST:$HTTPS_PORT/health") $(status GET "https://$HOST:$HTTPS_PORT/api/formats")"
-  codes="$codes $(status POST "https://$HOST:$HTTPS_PORT/api/auth/login")"
+  codes="$codes $(status GET "https://$HOST:$HTTPS_PORT/api/auth/me")"
   case "$codes" in *000* | *404* | *503*) sleep 2 ;; *) break ;; esac
 done
 
 echo "Gateway"
 check "page d'accueil en HTTPS" 200 "$(status GET "https://$HOST:$HTTPS_PORT/")"
 check "API des tournois" 200 "$(status GET "https://$HOST:$HTTPS_PORT/api/tournaments")"
-check "API des comptes (mauvais identifiants)" 401 "$(status POST "https://$HOST:$HTTPS_PORT/api/auth/login" \
-  -H 'Content-Type: application/json' -d '{"username": "personne", "password": "mauvais"}')"
+check "API des comptes (sans jeton)" 401 "$(status GET "https://$HOST:$HTTPS_PORT/api/auth/me")"
 check "HTTP redirigé vers HTTPS" 308 "$(status GET "http://$HOST:$HTTP_PORT/")"
 check "/internal/import fermé depuis l'extérieur" 404 "$(status POST "https://$HOST:$HTTPS_PORT/internal/import")"
+# Limite de débit de la connexion (Ingress gateway-auth : 20 requêtes/minute + rafale de 20, partagées entre
+# /api/auth/login et le /login du frontend) : rafale en alternant les deux chemins, une réponse acceptée
+# (un pod répond : un 503 seul pourrait venir d'un service sans pod prêt) puis au moins un 503 par chemin.
+# La limite se relâche d'une requête toutes les 3 s : un relancement immédiat du script passe aussi.
+accepted_api=0 refused_api=0 accepted_front=0 refused_front=0
+for _ in $(seq 20); do
+  code=$(status POST "https://$HOST:$HTTPS_PORT/api/auth/login" -H 'Content-Type: application/json' \
+    -d '{"username": "personne", "password": "mauvais"}')
+  if [ "$code" = 503 ]; then refused_api=$((refused_api + 1)); elif [ "$code" != 000 ]; then accepted_api=$((accepted_api + 1)); fi
+  code=$(status POST "https://$HOST:$HTTPS_PORT/login" -d 'username=personne&password=mauvais')
+  if [ "$code" = 503 ]; then refused_front=$((refused_front + 1)); elif [ "$code" != 000 ]; then accepted_front=$((accepted_front + 1)); fi
+done
+check "rafale sur /api/auth/login : des réponses acceptées" oui "$([ "$accepted_api" -gt 0 ] && echo oui || echo non)"
+check "rafale sur /api/auth/login : au moins une refusée (503)" oui "$([ "$refused_api" -gt 0 ] && echo oui || echo non)"
+check "rafale sur /login (frontend) : des réponses acceptées" oui "$([ "$accepted_front" -gt 0 ] && echo oui || echo non)"
+check "rafale sur /login (frontend) : au moins une refusée (503)" oui "$([ "$refused_front" -gt 0 ] && echo oui || echo non)"
 
 echo "NetworkPolicy"
 check "frontend -> mysql:3306" bloqué "$(connect frontend mysql 3306)"
@@ -76,10 +94,17 @@ check "tournament-service -> mysql:3306" ouvert "$(connect tournament-service my
 check "user-service -> mysql:3306" ouvert "$(connect user-service mysql 3306)"
 
 echo "Droits et utilisateurs"
+can_i() { # can_i <compte> <verbe> <ressource> : yes ou no
+  kubectl auth can-i --as="system:serviceaccount:$NS:$1" "$2" "$3" -n "$NS" || true
+}
 for sa in frontend tournament-service user-service scraper; do
-  check "compte $sa : lire les secrets" no \
-    "$(kubectl auth can-i --as="system:serviceaccount:$NS:$sa" get secrets -n "$NS" || true)"
+  check "compte $sa : lire les secrets" no "$(can_i "$sa" get secrets)"
 done
+# lecteur : lecture seule des pods et de leurs logs, rien d'autre (moindre privilège).
+check "compte lecteur : lister les pods" yes "$(can_i lecteur list pods)"
+check "compte lecteur : lire les logs" yes "$(can_i lecteur get pods/log)"
+check "compte lecteur : supprimer des pods" no "$(can_i lecteur delete pods)"
+check "compte lecteur : lire les secrets" no "$(can_i lecteur get secrets)"
 for d in frontend tournament-service user-service; do
   check "$d tourne en nobody" 65534 "$(kubectl -n "$NS" exec "deploy/$d" -c "$d" -- id -u)"
 done

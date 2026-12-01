@@ -19,15 +19,17 @@ class FakeImporter(scraper.services.TournamentImporterServicer):
     """tournament-service factice : garde les requêtes, répond « déjà en base » à la deuxième."""
 
     def __init__(self):
-        self.received = []
+        self.received, self.tokens = [], []
 
     def Import(self, request, context):
         self.received.append(request)
+        self.tokens.append(dict(context.invocation_metadata()).get("x-internal-token"))
         return scraper.protos.ImportResult(id=7, created=len(self.received) == 1)
 
 
 @pytest.fixture
 def importer(monkeypatch):
+    monkeypatch.setenv("INTERNAL_TOKEN", "jeton")
     responses = {"details": DETAILS, "standings": STANDINGS, "pairings": PAIRINGS}
     monkeypatch.setattr(scraper, "get", lambda path: responses[path.rsplit("/", 1)[1]])
     fake = FakeImporter()
@@ -48,6 +50,7 @@ def test_scrape_envoie_le_tournoi_par_grpc(importer, capsys):
         "VGC UmbreNews #35 (abc) : importé",
         "VGC UmbreNews #35 (abc) : déjà en base",
     ]
+    assert fake.tokens == ["jeton", "jeton"]  # le jeton interne accompagne chaque appel
     sent = fake.received[0]
     expected = scraper.build_payload("abc", DETAILS, STANDINGS, PAIRINGS)
     assert (sent.name, sent.date, sent.player_count) == (

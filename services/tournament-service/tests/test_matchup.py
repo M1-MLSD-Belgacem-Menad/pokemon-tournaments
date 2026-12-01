@@ -199,8 +199,10 @@ def test_predict_counts_a_duplicate_once(client, model):
 
 
 def test_training_needs_only_the_database_settings():
-    # Le CronJob ne reçoit que les DB_* : l'entraînement ne doit pas importer le code de l'API (JWT_SECRET).
-    env = {k: v for k, v in os.environ.items() if k != "JWT_SECRET"}
+    # Le CronJob ne reçoit que les DB_* : l'entraînement ne doit pas importer le code de l'API (JWT_SECRET, INTERNAL_TOKEN).
+    env = {
+        k: v for k, v in os.environ.items() if k not in ("JWT_SECRET", "INTERNAL_TOKEN")
+    }
     here = Path(__file__).parent.parent
     subprocess.run(
         [sys.executable, "-c", "import app.train"], env=env, cwd=here, check=True

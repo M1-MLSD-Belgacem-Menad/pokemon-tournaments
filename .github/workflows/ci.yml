@@ -1,5 +1,10 @@
 name: CI
 
+# Droits minimaux du GITHUB_TOKEN : lecture du dépôt. Aucun job n'écrit dans GitHub ;
+# publish pousse sur Docker Hub avec ses propres secrets.
+permissions:
+  contents: read
+
 on:
   pull_request:
   push:
@@ -67,7 +72,8 @@ jobs:
           --exit-code ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
 
   # Déploie k8s/ sur un cluster jetable (kind) puis lance k8s/smoke-test.sh : pods prêts, gateway en HTTPS,
-  # /internal/ fermé, NetworkPolicy, droits des comptes de service et Pod Security. kindnet applique les NetworkPolicy.
+  # /internal/ fermé, limite de débit de la connexion, NetworkPolicy, droits des comptes de service (dont le compte
+  # lecteur, en lecture seule) et Pod Security. kindnet applique les NetworkPolicy.
   deploy:
     runs-on: ubuntu-latest
     steps:
@@ -98,7 +104,8 @@ jobs:
             --from-literal=TOURNAMENT_DB_PASSWORD="$(openssl rand -hex 16)" \
             --from-literal=USER_DB_USER=users \
             --from-literal=USER_DB_PASSWORD="$(openssl rand -hex 16)" \
-            --from-literal=JWT_SECRET="$(openssl rand -hex 32)"
+            --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
+            --from-literal=INTERNAL_TOKEN="$(openssl rand -hex 32)"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=pokemon.local" \
             -addext "subjectAltName=DNS:pokemon.local" -keyout tls.key -out tls.crt
           kubectl -n pokemon create secret tls pokemon-tls --cert=tls.crt --key=tls.key

@@ -1,5 +1,8 @@
 # Un compte par service, sans Role ni RoleBinding : aucun service n'appelle l'API Kubernetes,
 # donc le droit minimal est aucun droit. Vérification : voir « Sécurité » dans le README.
+# Seul `lecteur` a des droits : il illustre le moindre privilège pour un humain ou un outil de
+# supervision (lecture seule des pods, de leurs logs, des services et des déploiements du namespace ;
+# ni écriture, ni secrets). Aucun pod ne l'utilise.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -29,3 +32,33 @@ kind: ServiceAccount
 metadata:
   name: scraper
 automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lecteur
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lecteur
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lecteur
+subjects:
+  - kind: ServiceAccount
+    name: lecteur
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: lecteur

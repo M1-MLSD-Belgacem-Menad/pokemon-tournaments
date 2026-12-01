@@ -51,18 +51,26 @@ Trois services Python et un frontend derrière une gateway Ingress : `tournament
 ```bash
 git clone https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments.git
 cd pokemon-tournaments
-cp .env.example .env        # puis renseigner les mots de passe et la clé JWT
+cp .env.example .env        # puis renseigner les mots de passe, la clé JWT et le jeton interne
 ```
 
 Sous Windows PowerShell : `Copy-Item .env.example .env`.
 
-Les mots de passe ne doivent pas rester vides, et ne contenir que des lettres et des chiffres (le script d'initialisation de MySQL refuse les autres). Pour en générer un (à coller dans `.env`, un par variable ; la clé `JWT_SECRET` en demande 32 caractères au moins) :
+Les mots de passe ne doivent pas rester vides, et ne contenir que des lettres et des chiffres (le script d'initialisation de MySQL refuse les autres). Pour en générer un (à coller dans `.env`, un par variable ; les clés `JWT_SECRET` et `INTERNAL_TOKEN`, deux valeurs différentes, en demandent 32 caractères au moins) :
 
 ```bash
 docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_hex(16))"
 ```
 
 Si MySQL refuse un mot de passe au premier démarrage, son volume reste à moitié initialisé et l'initialisation n'est pas refaite : corriger `.env`, puis `docker compose down -v` (sur Kubernetes, supprimer le namespace `pokemon`, ce qui supprime aussi le volume).
+
+Un `.env` ancien, sans `INTERNAL_TOKEN`, bloque le `tournament-service` en `CreateContainerConfigError` (clé absente du Secret) : ajouter la variable au `.env`, puis recréer le Secret et redémarrer les pods :
+
+```bash
+kubectl -n pokemon delete secret app-secrets
+kubectl -n pokemon create secret generic app-secrets --from-env-file=.env
+kubectl -n pokemon rollout restart deployment tournament-service
+```
 
 ## Lancement avec Docker Compose (développement)
 
@@ -116,7 +124,7 @@ minikube addons enable ingress
 kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
 
 kubectl apply -f k8s/namespace.yaml
-# Mots de passe et clé JWT repris du .env de Compose : ils ne sont jamais dans le dépôt.
+# Mots de passe, clé JWT et jeton interne repris du .env de Compose : ils ne sont jamais dans le dépôt.
 kubectl -n pokemon create secret generic app-secrets --from-env-file=.env
 # Certificat HTTPS auto-signé pour pokemon.local (tls.key et tls.crt ne sont pas versionnés).
 docker run --rm -v "${PWD}:/out" -w /out alpine/openssl:3.5.8 req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=pokemon.local" -addext "subjectAltName=DNS:pokemon.local" -keyout tls.key -out tls.crt
@@ -147,7 +155,9 @@ Pour tester des images construites en local sans passer par Docker Hub : `miniku
 - Pod Security Admission en profil `restricted` sur le namespace (`k8s/namespace.yaml`) : l'API refuse tout pod qui tournerait en root, avec élévation de privilèges, capacités Linux ou sans profil seccomp.
 - Tous les conteneurs sans root (`nobody`, et `mysql` pour MySQL), avec un système de fichiers racine en lecture seule. MySQL n'écrit que dans son volume et dans trois dossiers temporaires (`emptyDir`).
 - Requêtes et limites de CPU et de mémoire sur chaque conteneur, calées sur l'usage mesuré (commentaires dans les manifestes).
-- Un ServiceAccount par service, sans aucun droit sur l'API Kubernetes (aucun service ne l'appelle) et sans jeton monté (`k8s/rbac.yaml`).
+- Un ServiceAccount par service, sans aucun droit sur l'API Kubernetes (aucun service ne l'appelle) et sans jeton monté ; un compte `lecteur` (Role en lecture seule sur les pods, leurs logs, les services et les déploiements, pas les secrets) illustre le moindre privilège pour un humain ou un outil de supervision (`k8s/rbac.yaml`).
+- Routes `/internal/*` et appel gRPC `Import` du `tournament-service` fermés par un jeton (`INTERNAL_TOKEN`, en-tête `X-Internal-Token` en REST, métadonnée `x-internal-token` en gRPC, comparaison à temps constant), en plus de l'Ingress qui n'expose pas `/internal/`. La NetworkPolicy limite le port gRPC au scraper, mais elle n'est appliquée qu'avec un réseau qui la gère (Calico sur minikube) : le jeton protège même sans.
+- Connexion limitée à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 requêtes de plus (Ingress `gateway-auth`, annotations `limit-rpm` et `limit-burst-multiplier` d'ingress-nginx), au-delà 503 ; la limite couvre `POST /api/auth/login` et la page `/login` du frontend, qui appelle le même service, avec un compteur commun.
 - NetworkPolicy (`k8s/network-policies.yaml`) : tout trafic entrant est refusé, sauf MySQL depuis le `tournament-service`, le `user-service` et le Job `entrainement`, le `tournament-service` depuis le frontend, le scraper et l'Ingress, le `user-service` depuis le frontend et l'Ingress, le frontend depuis l'Ingress.
 - Trivy dans la CI : les manifestes rendus ne doivent avoir aucune alerte HIGH ou CRITICAL, et chaque image aucune faille HIGH ou CRITICAL qui a un correctif.
 
@@ -157,7 +167,7 @@ Vérifications :
 # Le frontend ne joint pas MySQL (TimeoutError), le tournament-service si (pas d'erreur).
 kubectl -n pokemon exec deploy/frontend -- .venv/bin/python -c "import socket; socket.create_connection(('mysql', 3306), timeout=3)"
 kubectl -n pokemon exec deploy/tournament-service -- .venv/bin/python -c "import socket; socket.create_connection(('mysql', 3306), timeout=3)"
-# Aucun droit sur l'API Kubernetes : « no ».
+# Aucun droit sur l'API Kubernetes : « no » (le compte `lecteur` peut seulement lire : `list pods` donne « yes », `get secrets` « no »).
 kubectl auth can-i --as=system:serviceaccount:pokemon:frontend get secrets -n pokemon
 kubectl auth can-i --as=system:serviceaccount:pokemon:tournament-service list pods -n pokemon
 # L'import reste fermé depuis l'extérieur : 404 (curl.exe sous PowerShell).
@@ -166,7 +176,7 @@ curl -k -X POST https://pokemon.local/internal/import
 kubectl -n pokemon exec deploy/frontend -- .venv/bin/python -c "import socket; socket.create_connection(('tournament-service', 50051), timeout=3)"
 ```
 
-Les mêmes vérifications, plus les routes de la gateway (HTTPS, redirection du HTTP, `/internal/` fermé), en une commande et sans fichier hosts ni tunnel : `k8s/smoke-test.sh` (sous Windows, avec Git Bash : `bash k8s/smoke-test.sh`). Il marche sur n'importe quel cluster visé par `kubectl` (minikube, GKE) et renvoie un code d'erreur si une vérification échoue. La CI le lance à chaque PR sur un cluster kind jetable (job `deploy`).
+Les mêmes vérifications, plus les routes de la gateway (HTTPS, redirection du HTTP, `/internal/` fermé, limite de débit de la connexion), en une commande et sans fichier hosts ni tunnel : `k8s/smoke-test.sh` (sous Windows, avec Git Bash : `bash k8s/smoke-test.sh`). Il marche sur n'importe quel cluster visé par `kubectl` (minikube, GKE) et renvoie un code d'erreur si une vérification échoue. La CI le lance à chaque PR sur un cluster kind jetable (job `deploy`).
 
 ## Déploiement sur GKE (Terraform)
 

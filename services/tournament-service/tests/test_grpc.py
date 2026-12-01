@@ -1,5 +1,9 @@
+from functools import partial
+from types import SimpleNamespace
+
 import grpc
 import pytest
+from conftest import INTERNAL_TOKEN
 from google.protobuf.json_format import ParseDict
 from test_import import make_payload
 
@@ -7,9 +11,16 @@ from app.grpc_server import protos, services
 
 
 @pytest.fixture
-def stub(client, db):
+def bare_stub(client, db):
     with grpc.insecure_channel(f"localhost:{client.app.state.grpc_port}") as channel:
         yield services.TournamentImporterStub(channel)
+
+
+@pytest.fixture
+def stub(bare_stub):
+    """Le stub du scraper : il envoie le jeton interne avec chaque appel."""
+    token = (("x-internal-token", INTERNAL_TOKEN),)
+    return SimpleNamespace(Import=partial(bare_stub.Import, metadata=token))
 
 
 def request(payload):
@@ -60,3 +71,13 @@ def test_message_d_erreur_tronque(stub):
         stub.Import(request(payload))
     assert e.value.code() == grpc.StatusCode.INVALID_ARGUMENT
     assert len(e.value.details()) <= 2000
+
+
+@pytest.mark.parametrize("metadata", [(), (("x-internal-token", "mauvais"),)])
+def test_import_refuse_sans_bon_jeton(bare_stub, db, metadata):
+    with pytest.raises(grpc.RpcError) as e:
+        bare_stub.Import(request(make_payload()), metadata=metadata)
+    assert e.value.code() == grpc.StatusCode.UNAUTHENTICATED
+    with db.cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM tournament")
+        assert cur.fetchone()["n"] == 0
