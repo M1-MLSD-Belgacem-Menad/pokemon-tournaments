@@ -8,7 +8,7 @@
 - [x] T-02 gRPC sur au moins un appel (bonus) (scraper vers tournament-service, `TournamentImporter.Import`)
 - [x] T-13 Services écrits en Python
 - [x] T-04, T-15 Chaque service a un Dockerfile qui construit sans erreur (construits par la CI à chaque PR)
-- [x] T-05 Chaque image est publiée sur Docker Hub avec un tag de version (les quatre dépôts `belgacemmenad/pokemon-*` ont l'étiquette `0.8.0`, vérifié le 1er déc. ; l'étiquette `1.0.0` viendra avec le tag `v1.0.0`)
+- [x] T-05 Chaque image est publiée sur Docker Hub avec un tag de version (les quatre dépôts `belgacemmenad/pokemon-*` ont les étiquettes `1.0.0` et `1.0.1`, publiées par la CI aux tags `v1.0.0` et `v1.0.1`)
 - [x] T-05 Chaque service a un Deployment et un Service Kubernetes, appliqués sur minikube sans erreur (vérifié sur minikube le 15 oct. ; sur GKE le 18 nov., smoke test 19/19)
 - [x] T-06 Une gateway (Ingress ou service mesh) route vers les services (HTTPS, HTTP redirigé, `/internal/` en 404, vérifié le 15 oct.)
 - [x] T-07 Deux services communiquent entre eux dans le cluster (frontend vers les deux API, scraper vers tournament-service)
@@ -54,6 +54,6 @@
 - [ ] `docker compose up --build` démarre tout, l'appli est utilisable **[vérifié sur un clone propre le 14 oct., à refaire sur la version rendue]**
 - [ ] Le déploiement minikube suit le README à la lettre, sans étape manquante **[à refaire sur la version rendue]**
 - [x] CI verte sur le dernier commit de `main` (commit `eb75ae1`, exécution du 1er déc. réussie ; à revérifier après chaque fusion)
-- [ ] Tag `v1.0.0` et GitHub Release correspondants à la version rendue **[à créer après la fusion de `securite-cluster` : passer `newTag` à `1.0.0` dans `k8s/kustomization.yaml` dans le commit taggé]**
+- [x] Tags `v1.0.0` puis `v1.0.1` (correctif du scraper) et GitHub Releases correspondantes ; `newTag` à jour dans `k8s/kustomization.yaml`
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
 - [ ] README à jour avec la version rendue ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face et fiabilité, version 1.0.0)

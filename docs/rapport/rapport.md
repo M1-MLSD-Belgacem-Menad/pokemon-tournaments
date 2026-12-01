@@ -5,8 +5,8 @@
 | Binôme | Menad Acheraiou, Belgacem Smaali |
 | Formation | Master 1 MLSD, Programmation distribuée |
 | Dépôt GitHub | https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments |
-| Images Docker Hub | `belgacemmenad/pokemon-tournament`, `pokemon-user`, `pokemon-frontend`, `pokemon-scraper` (étiquette `1.0.0`, publiées par la CI au tag Git `v1.0.0`) |
-| Version rendue | `v1.0.0` |
+| Images Docker Hub | `belgacemmenad/pokemon-tournament`, `pokemon-user`, `pokemon-frontend`, `pokemon-scraper` (étiquette `1.0.1`, publiées par la CI au tag Git `v1.0.1`) |
+| Version rendue | `v1.0.1` (v1.0.0 et un correctif du scraper) |
 
 ## 1. Ce que fait l'application
 
@@ -172,7 +172,7 @@ Vérifiées sur minikube le 15 octobre (commandes du README), avec la version de
   - tests des quatre services, sur une vraie base MySQL jetable ;
   - construction des quatre images, scannées par Trivy (aucune faille HIGH ou CRITICAL qui a un correctif) ;
   - déploiement complet sur un cluster kind jetable, vérifié par `k8s/smoke-test.sh` (gateway en HTTPS, `/internal/` fermé, NetworkPolicy, droits des comptes de service, conteneurs non-root, Pod Security).
-- **224 tests** : 111 pour le `tournament-service`, 23 pour le `user-service`, 38 pour le scraper, 52 pour le frontend (comptés sur la version v1.0.0, tous passés sur une base MySQL de test). Le scraper n'appelle jamais les vrais sites pendant les tests : il utilise des réponses enregistrées de Limitless et de PokéAPI.
+- **225 tests** : 111 pour le `tournament-service`, 23 pour le `user-service`, 39 pour le scraper, 52 pour le frontend (comptés sur la version v1.0.1, tous passés sur une base MySQL de test). Le scraper n'appelle jamais les vrais sites pendant les tests : il utilise des réponses enregistrées de Limitless et de PokéAPI.
 - **Une branche et une PR par tâche**, CI verte avant fusion.
 - **Vérification « comme le correcteur »** : clone propre, tests verts, `docker compose up --build`, import d'un tournoi par gRPC, pages, inscription et connexion vérifiées (cases cochées dans [`docs/05-checklist-conformite.md`](../05-checklist-conformite.md)).
 
