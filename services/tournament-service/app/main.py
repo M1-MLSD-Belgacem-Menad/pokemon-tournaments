@@ -6,7 +6,7 @@ import pymysql
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 
 from app import archetypes, grpc_server, matchup, stats
-from app.auth import current_user_id
+from app.auth import current_user_id, internal_only
 from app.db import Conn, connect, migrate
 from app.importer import name_ids, store_import
 from app.schemas import STATS, Enrichment, LocalTournament, TournamentImport
@@ -64,7 +64,7 @@ def existing_ids(cur, table: str, names: set[str]) -> dict[str, int]:
     return {r["name"]: r["id"] for r in cur.fetchall()}
 
 
-@app.post("/internal/import", status_code=201)
+@app.post("/internal/import", status_code=201, dependencies=[Depends(internal_only)])
 def import_tournament(
     data: TournamentImport,
     response: Response,
@@ -83,7 +83,7 @@ def import_tournament(
     return {"id": tournament_id}
 
 
-@app.get("/internal/enrich/missing")
+@app.get("/internal/enrich/missing", dependencies=[Depends(internal_only)])
 def enrich_missing(conn: Conn) -> dict[str, list[str]]:
     """Pokémon sans statistiques ou sans sprite, attaques sans catégorie : ce que `scraper.py enrich` doit chercher."""
     with conn.cursor() as cur:
@@ -97,7 +97,7 @@ def enrich_missing(conn: Conn) -> dict[str, list[str]]:
     return {"pokemon": pokemon, "moves": moves}
 
 
-@app.post("/internal/enrich")
+@app.post("/internal/enrich", dependencies=[Depends(internal_only)])
 def enrich(data: Enrichment, conn: Conn) -> dict[str, int]:
     """Enregistre types, statistiques et détails d'attaque des noms déjà en base (les autres sont ignorés).
 

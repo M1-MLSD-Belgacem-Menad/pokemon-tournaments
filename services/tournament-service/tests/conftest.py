@@ -14,6 +14,7 @@ for key, default in {
 }.items():
     os.environ[f"DB_{key}"] = os.environ.get(f"TEST_DB_{key}", default)
 os.environ["JWT_SECRET"] = "cle-de-test-" + "x" * 32
+INTERNAL_TOKEN = os.environ["INTERNAL_TOKEN"] = "jeton-interne-" + "y" * 32
 os.environ["GRPC_PORT"] = (
     "0"  # port libre : pas de conflit avec un service lancé à côté
 )
@@ -47,7 +48,10 @@ TABLES = [
 
 @pytest.fixture
 def client():
-    with TestClient(app) as c:  # le `with` lance les migrations
+    # Le jeton interne est envoyé par défaut : les routes /internal/* sont fermées sans lui.
+    with TestClient(
+        app, headers={"X-Internal-Token": INTERNAL_TOKEN}
+    ) as c:  # le `with` lance les migrations
         yield c
 
 

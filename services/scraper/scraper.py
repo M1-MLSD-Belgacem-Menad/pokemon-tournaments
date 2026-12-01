@@ -1,7 +1,7 @@
 """Scraper : récupère les tournois VGC récents sur play.limitlesstcg.com et les envoie au tournament-service.
 
 Source : API JSON publique, sans clé (https://docs.limitlesstcg.com/developer).
-Envoi : gRPC (TOURNAMENT_GRPC_TARGET) pour les tournois, REST (TOURNAMENT_API_URL) pour l'enrichissement.
+Envoi : gRPC (TOURNAMENT_GRPC_TARGET) pour les tournois, REST (TOURNAMENT_API_URL, jeton INTERNAL_TOKEN) pour l'enrichissement.
 Usage : python scraper.py              -> les SCRAPE_LIMIT derniers tournois VGC, puis enrich
         python scraper.py <tournoi_id> -> un ou plusieurs tournois précis, puis enrich
         python scraper.py enrich       -> seulement l'enrichissement PokéAPI
@@ -40,17 +40,17 @@ def retry_after(resp):
     return min(max(wait, 0), RETRY_MAX) if math.isfinite(wait) else RETRY_DEFAULT
 
 
-def get_json(url, delay, params=None, missing_ok=False):
+def get_json(url, delay, params=None, missing_ok=False, headers=HEADERS):
     """GET JSON poli : pause avant la requête (même après une erreur), User-Agent explicite.
 
     missing_ok : None pour un 404 au lieu d'une erreur.
     429 (trop de requêtes) : une seule nouvelle tentative, après le délai de Retry-After.
     """
     time.sleep(delay)
-    resp = requests.get(url, params=params, headers=HEADERS, timeout=20)
+    resp = requests.get(url, params=params, headers=headers, timeout=20)
     if resp.status_code == 429:
         time.sleep(retry_after(resp))
-        resp = requests.get(url, params=params, headers=HEADERS, timeout=20)
+        resp = requests.get(url, params=params, headers=headers, timeout=20)
     if missing_ok and resp.status_code == 404:
         return None
     resp.raise_for_status()
@@ -255,7 +255,9 @@ def enrich(api_url):
 
     Par lots : si PokéAPI tombe en route, les lots déjà envoyés restent enregistrés.
     """
-    missing = get_json(f"{api_url}/internal/enrich/missing", 0)
+    # Jeton des routes /internal du tournament-service ; jamais envoyé à Limitless ni à PokéAPI.
+    internal = {"X-Internal-Token": os.environ["INTERNAL_TOKEN"]}
+    missing = get_json(f"{api_url}/internal/enrich/missing", 0, headers=internal)
     jobs = [("pokemon", n, fetch_pokemon) for n in missing["pokemon"]]
     jobs += [("moves", n, fetch_move) for n in missing["moves"]]
     # ponytail: un nom inconnu de PokéAPI est redemandé à chaque passage (2 à 4 requêtes).
@@ -268,7 +270,9 @@ def enrich(api_url):
                 found[kind].append(info)
             else:
                 unknown.append(name)
-        resp = requests.post(f"{api_url}/internal/enrich", json=found, timeout=60)
+        resp = requests.post(
+            f"{api_url}/internal/enrich", json=found, headers=internal, timeout=60
+        )
         resp.raise_for_status()
         for kind, n in resp.json().items():
             stored[kind] += n

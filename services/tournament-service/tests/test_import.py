@@ -158,3 +158,24 @@ def test_failure_midway_writes_nothing(client, db):
         "pokemon",
     ]:
         assert count(db, table) == 0, table
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("post", "/internal/import"),
+        ("get", "/internal/enrich/missing"),
+        ("post", "/internal/enrich"),
+    ],
+)
+@pytest.mark.parametrize("headers", [{}, {"X-Internal-Token": "mauvais"}])
+def test_internal_refuse_sans_bon_jeton(client, method, path, headers):
+    # Le client du test envoie le bon jeton par défaut : on le remplace (ou on l'annule).
+    resp = client.request(
+        method, path, json={}, headers={"X-Internal-Token": "", **headers}
+    )
+    assert resp.status_code == 401
+
+
+def test_internal_accepte_le_bon_jeton(client):
+    assert client.get("/internal/enrich/missing").status_code == 200

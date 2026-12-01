@@ -46,7 +46,7 @@
 - **Frontend en Jinja2** (décision du 14/10) : pages HTML rendues côté serveur par un petit service FastAPI, avec CSS. Tout reste en Python, sans second écosystème (Node, build).
 - **[Reco] Un seul serveur MySQL, deux schémas, deux comptes** : chaque service a son schéma et un utilisateur MySQL qui n'a de droits que sur celui-ci. On respecte E-03 sans faire tourner deux bases.
 - **[Reco] Pas de message broker au départ.** Kafka/RabbitMQ sont au programme (E-02) mais un CronJob suffit pour du scraping périodique. Option si le temps le permet : le scraper publie dans une file et le `tournament-service` consomme.
-- **gRPC pour l'import** (bonus T-02, étape 12) : le scraper envoie chaque tournoi au `tournament-service` par l'appel gRPC `TournamentImporter.Import` (port 50051, interne au cluster). Le contrat typé est `services/tournament-service/app/tournament.proto`, copié à l'identique dans `services/scraper/` (un test le vérifie). Les classes Python sont générées au démarrage par `grpc.protos_and_services`, sans fichier généré à maintenir. La validation (Pydantic) et la transaction sont les mêmes que pour la route REST `/internal/import`, gardée pour les essais via Swagger. L'enrichissement PokéAPI reste en REST.
+- **gRPC pour l'import** (bonus T-02, étape 12) : le scraper envoie chaque tournoi au `tournament-service` par l'appel gRPC `TournamentImporter.Import` (port 50051, interne au cluster). Le contrat typé est `services/tournament-service/app/tournament.proto`, copié à l'identique dans `services/scraper/` (un test le vérifie). Les classes Python sont générées au démarrage par `grpc.protos_and_services`, sans fichier généré à maintenir. La validation (Pydantic) et la transaction sont les mêmes que pour la route REST `/internal/import`, gardée pour les essais via Swagger. L'enrichissement PokéAPI reste en REST. Les routes REST `/internal/*` exigent l'en-tête `X-Internal-Token` (variable `INTERNAL_TOKEN`, Secret `app-secrets`) ; le port gRPC n'a pas de jeton, il reste protégé par la NetworkPolicy (seul le scraper l'atteint).
 
 ## 2. API REST (première version)
 
@@ -67,8 +67,8 @@ Préfixes routés par la gateway. Les routes en écriture exigent un jeton.
 | GET | `/api/stats/pokemon/{nom}?format=` | tournament | Fiche d'un Pokémon : usage, winrate, talents, objets, attaques et coéquipiers les plus joués (part des équipes, de 0 à 1) |
 | POST | `/api/teams` | tournament | Enregistrer une équipe construite (étape 3), jeton requis, Pokémon légaux seulement |
 | GET | `/api/teams` | tournament | Équipes de l'utilisateur du jeton |
-| POST | `/internal/import` | tournament | Import d'un tournoi (même code que l'appel gRPC du scraper), pour les essais ; non exposé par la gateway |
-| GET / POST | `/internal/enrich/missing`, `/internal/enrich` | tournament | Noms à enrichir, puis données PokéAPI envoyées par le scraper, non exposés |
+| POST | `/internal/import` | tournament | Import d'un tournoi (même code que l'appel gRPC du scraper), pour les essais ; non exposé par la gateway, jeton `X-Internal-Token` exigé |
+| GET / POST | `/internal/enrich/missing`, `/internal/enrich` | tournament | Noms à enrichir, puis données PokéAPI envoyées par le scraper, non exposés, jeton `X-Internal-Token` exigé |
 | POST | `/api/auth/register` | user | Inscription |
 | POST | `/api/auth/login` | user | Connexion, renvoie un JWT |
 | GET | `/api/auth/me` | user | Profil courant |
