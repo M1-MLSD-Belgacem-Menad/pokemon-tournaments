@@ -2,13 +2,13 @@
 
 ## 1. Résumé et liens
 
-L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur) récupérés chaque jour par un scraper, enrichit les Pokémon (types, statistiques, attaques, talents, objets, sprites), permet de saisir un tournoi local après connexion et propose un créateur d'équipes limité aux Pokémon légaux, avec winrates par matchup et par paire. Elle tourne en quatre services Python sur Kubernetes (minikube, puis GKE créé par Terraform).
+L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur) récupérés chaque jour par un scraper, enrichit les Pokémon (types, statistiques, attaques, talents, objets, sprites), permet de saisir un tournoi local après connexion et propose un créateur d'équipe limité aux Pokémon légaux, avec winrates par matchup et par paire. Elle tourne en quatre services Python sur Kubernetes (minikube, puis GKE créé par Terraform).
 
 | | |
 |---|---|
 | Membres | Menad Acheraiou, Belgacem Smaali (Master 1 MLSD, Programmation distribuée) |
 | Dépôt GitHub | https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments |
-| Version rendue | [`v1.0.4`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.4) : la v1.0.2 (vérifiée sur Compose, minikube et GKE), plus l'autoscaling horizontal des trois services sans état, le script `demo.sh` qui lance l'application en une commande et un message qui propose de charger plus de tournois quand les données manquent |
+| Version rendue | [`v1.0.4`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.4) : la v1.0.1 vérifiée à la main sur Compose, minikube et GKE (smoke test 27/27), puis des retouches d'affichage (1.0.2), l'autoscaling horizontal des trois services sans état et le script `demo.sh` (1.0.3), 20 tournois importés par défaut et un message qui propose d'en charger plus quand les données manquent (1.0.4). Chaque version est vérifiée par la CI sur un cluster kind |
 | Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.4` |
 | Documentation | [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md), [architecture](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/02-architecture.md), [apprentissage](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/07-apprentissage.md) |
 
@@ -58,7 +58,7 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 - **Ressources** : requêtes et limites de CPU et de mémoire sur chaque conteneur, calées sur des mesures faites sur minikube (commentaires des manifestes). Le scraper n'est pas un pod permanent : il n'occupe de la mémoire que pendant son exécution.
 - **Autoscaling** (`k8s/hpa.yaml`) : un HorizontalPodAutoscaler `autoscaling/v2` par service sans état fait varier le nombre de pods de 2 à 4, avec une cible de 70 % des requests CPU (moyenne des pods), lue par metrics-server (addon de minikube, déjà présent sur GKE). Les Deployments n'ont pas de champ `replicas` : sinon chaque `kubectl apply` ramènerait le nombre de pods à cette valeur en pleine charge. Testé sur minikube le 2 décembre : sous 4 minutes de charge, le `tournament-service` est monté à 4 pods (277 % des requests CPU) et le frontend à 3, puis tout est redescendu à 2 pods 5 à 9 minutes après la fin de la charge (fenêtre de stabilisation par défaut de 5 minutes). MySQL n'est pas concerné : une base à une seule réplique ne se duplique pas en ajoutant des pods.
 
-![Pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)](minikube-ressources.png)
+![Figure 1 : pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)](minikube-ressources.png)
 
 ## 4. Sécurité (palier 18)
 
@@ -73,23 +73,27 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 | Jeton interne | Les routes `/internal/*` exigent l'en-tête `X-Internal-Token`, l'appel gRPC `Import` la métadonnée `x-internal-token` (réponse `UNAUTHENTICATED` sinon) ; comparaison à temps constant, en plus de l'Ingress et de la NetworkPolicy. Le canal gRPC lui-même n'est pas chiffré (`add_insecure_port`). |
 | Limite de débit | Voir la section 3 (Ingress `gateway-auth`) : au-delà, réponse 503. |
 | Trivy | Dans la CI, figé par empreinte `sha256` : manifestes rendus sans alerte HIGH ou CRITICAL, images sans faille HIGH ou CRITICAL qui a un correctif (bloquant au tag de version seulement, car l'image Python de base est parfois reconstruite plusieurs jours après le correctif Debian). |
-| Registre Docker Hub | Double authentification et un seul jeton d'accès, `github-ci`, limité à « Repo Read & Write », qui expire le 1er mars 2027. |
+| Registre Docker Hub | Double authentification et un seul jeton d'accès, `github-ci`, limité à « Repo Read & Write », qui expire le 1er mars 2027. |
 | CI | `permissions: contents: read` ; les actions tierces du job `publish` (QEMU, Buildx, login Docker Hub), qui manipulent le jeton Docker Hub, sont figées par SHA de commit. |
 
-![Double authentification activée sur Docker Hub](docker_2fa.png)
+![Figure 2 : double authentification activée sur Docker Hub](docker_2fa.png)
 
-![Jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
+![Figure 3 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
 
 Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 sur 27 sur minikube avec les images 1.0.1 ; 30 sur 30 le 2 décembre, avec les trois vérifications des HPA) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé.
 
-![Smoke test sur minikube : 27 vérifications](minikube-smoke-test.png)
+![Figure 4 : smoke test sur minikube, 27 vérifications sur 27 (images 1.0.1)](minikube-smoke-test.png)
+
+Chaque ligne du smoke test commence par « ok » quand le résultat attendu est obtenu : ouvert pour un flux autorisé, bloqué pour un flux interdit (frontend vers MySQL et vers le port gRPC 50051, par exemple), refusé pour une lecture de secret par un compte de service.
+
+Les captures de terminal (figures 1, 4, 6 et 7) datent des versions 1.0.1 et 0.8.0. Les versions suivantes n'ont pas changé ce qu'elles montrent, à part les trois HorizontalPodAutoscaler ajoutés en 1.0.3 (smoke test 30/30, vérifié par la CI).
 
 ## 5. CI/CD et qualité
 
 ![Schéma 3 : pipeline GitHub Actions](schemas/3-ci-cd.png)
 
 - **lint** : ruff (contrôle et format), `kubectl kustomize`, Trivy sur les manifestes rendus, `terraform fmt` et `validate`.
-- **test** : matrice sur les quatre services, avec un service container MySQL 8.4 jetable. **226 tests** (111 `tournament-service`, 23 `user-service`, 39 scraper, 53 frontend), comptés sur la version `v1.0.2`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
+- **test** : matrice sur les quatre services, avec un service container MySQL 8.4 jetable. **227 tests** (111 `tournament-service`, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.0.4`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
 - **deploy** : un cluster kind jetable reçoit `k8s/` et le contrôleur ingress-nginx, puis `k8s/smoke-test.sh` vérifie le tout.
 - **publish**, au tag `v*` seulement et avec `needs: [lint, test, deploy]` : `buildx` et QEMU construisent des images multi-architecture `amd64` et `arm64`, publiées sur Docker Hub.
 - **Dockerfiles** : `python:3.12-slim`, `uv sync --frozen` (installation reproductible d'après `uv.lock`), `USER nobody`.
@@ -97,29 +101,29 @@ Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 
 - **Scraper** : une pause entre requêtes, un `User-Agent` explicite, et une nouvelle tentative après un 429 en respectant l'en-tête `Retry-After`.
 - Une branche et une PR par tâche, CI verte avant fusion.
 
-![Les quatre dépôts Docker Hub avec l'étiquette 1.0.1 (sortie de l'API Docker Hub)](dockerhub-tags.png)
+![Figure 5 : étiquettes des quatre dépôts Docker Hub, de 0.8.0 à 1.0.4 (sortie de l'API Docker Hub, 2 décembre)](dockerhub-tags.png)
 
 ## 6. Cloud : GKE avec Terraform
 
-`infra/gke/` crée avec Terraform (IaC) un `google_container_cluster` zonal (projet `pokemon-tournaments`, zone `europe-west1-b`) et un `node_pool` de 3 nœuds `e2-medium`. Avec 2 nœuds, les pods système laissent trop peu de CPU et des pods restent en `Pending`. Les manifestes sont les mêmes que sur minikube ; ingress-nginx est installé depuis son manifeste « cloud » (version figée `controller-v1.15.1`), qui crée un Service `LoadBalancer`.
+`infra/gke/` crée avec Terraform (IaC) un `google_container_cluster` zonal (projet `pokemon-tournaments`, zone `europe-west1-b`) et un `node_pool` de 3 nœuds `e2-medium`. Avec 2 nœuds, les pods système laissent trop peu de CPU et des pods restent en `Pending`. Les manifestes sont les mêmes que sur minikube ; ingress-nginx est installé depuis son manifeste « cloud » (version figée `controller-v1.15.1`), qui crée un Service `LoadBalancer`.
 
 Le 18 novembre, la version 0.8.0 a été déployée (smoke test 19/19 à l'époque) ; le 1er décembre, la version 1.0.1 a passé le smoke test 27/27 sur GKE. Le cluster est détruit après chaque série de captures (`terraform destroy`) : il coûte environ 0,15 $ de l'heure. Tant qu'il tourne, l'application est joignable par son adresse publique ; l'équilibreur est limité à notre adresse IP (`loadBalancerSourceRanges`, section GKE du README).
 
-`gke-smoke-test.png` montre la sortie du smoke test du 1er décembre sur le cluster GKE (contexte `gke_…`, images 1.0.1) : 27 vérifications sur 27. `gke-cluster.png` (18 novembre, version 0.8.0) montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public.
+Les trois captures suivantes sont la preuve du palier 20. La figure 6 montre la sortie du smoke test du 1er décembre sur le cluster GKE (contexte `gke_…`, images 1.0.1) : 27 vérifications sur 27. La figure 7 (18 novembre, version 0.8.0) montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public. La figure 8 est la page d'accueil de ce même cluster : les 26 tournois y ont été importés par un Job lancé depuis le CronJob du scraper, dans la base MySQL du cluster.
 
-![Smoke test 27/27 sur GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
+![Figure 6 : smoke test 27/27 sur le cluster GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
 
-![Cluster GKE : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
+![Figure 7 : cluster GKE (18 novembre) : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
 
-![Liste des tournois servie par GKE](gke-liste.png)
+![Figure 8 : page d'accueil servie par le cluster GKE (18 novembre) : 26 tournois importés par un Job lancé depuis le CronJob du scraper](gke-liste.png)
 
 ## 7. Lancer l'application et ce qu'on doit voir
 
-Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle, avec les images Docker Hub (section « Démarrage rapide » du README). Il importe les 20 derniers tournois VGC ; `./demo.sh plus` en ajoute (les 50 derniers par défaut) et réentraîne le modèle. Étape par étape :
+Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle, avec les images Docker Hub (section « Démarrage rapide » du README). Il importe les 20 derniers tournois VGC ; `./demo.sh plus` en ajoute (les 50 derniers par défaut) et réentraîne le modèle. Étape par étape :
 
 1. **Configuration** : copier `.env.example` en `.env` et le remplir. Les mots de passe ne contiennent que des lettres et des chiffres ; `JWT_SECRET` et `INTERNAL_TOKEN` (deux valeurs différentes) font au moins 32 caractères, sinon le `tournament-service` refuse de démarrer.
 2. **Docker Compose** : `docker compose up --build`, puis http://localhost:8080. Les pages sont vides tant que rien n'est importé : lancer `docker compose run --rm --build scraper` (20 derniers tournois, `SCRAPE_LIMIT` dans `.env` pour en changer le nombre).
-3. **Entraînement** : pour la page Face-à-face et les archétypes, lancer ensuite `docker compose run --rm --build entrainement`. Le modèle demande au moins 3 tournois et 200 matchs du format, les archétypes au moins 500 équipes. En dessous, le Face-à-face et le créateur d'équipe le disent et proposent `./demo.sh plus` ; les winrates portent le badge « peu de données » sous 30 matchs.
+3. **Entraînement** : pour la page Face-à-face et les archétypes, lancer ensuite `docker compose run --rm --build entrainement`. Le modèle demande au moins 3 tournois et 200 matchs du format, les archétypes au moins 500 équipes. En dessous, le Face-à-face et le créateur d'équipe le disent et proposent `./demo.sh plus` ; les winrates portent le badge « peu de données » sous 30 matchs.
 4. **minikube** : `minikube start --cni=calico`, addon `ingress`, Secrets créés depuis `.env`, certificat auto-signé, `kubectl apply -k k8s/`. Ajouter `127.0.0.1 pokemon.local` au fichier hosts et lancer `minikube tunnel` (pilote Docker), puis https://pokemon.local (accepter le certificat). Le scraper se lance à la main par `kubectl -n pokemon create job --from=cronjob/scraper scraper-manuel` ; `entrainement` de la même façon.
 5. **Vérification** : `bash k8s/smoke-test.sh`, qui n'a besoin ni du fichier hosts ni du tunnel.
 6. **GKE** : `terraform apply` dans `infra/gke`, ingress-nginx, puis les mêmes commandes que minikube.
@@ -128,47 +132,48 @@ Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-M
 
 Pages vues dans le thème sombre (le thème suit celui du système, un bouton permet de le changer). Prises le 1er décembre sur des minikube alimentés par le scraper : le créateur, la fiche et le Face-à-face viennent d'un cluster à 105 tournois M-C, la liste et la saisie d'un cluster à 9 tournois, le détail d'un tournoi du cluster de vérification (5 tournois).
 
+![Figure 9 : liste des tournois](app-liste.png)
+
 **Liste des tournois** : nombre de tournois, de participations et de formats, puis les tournois du plus récent au plus ancien.
 
-![Liste des tournois](app-liste.png)
+![Figure 10 : détail d'un tournoi avec son top 16](app-tournoi.png)
 
 **Détail d'un tournoi** : podium avec les équipes complètes, puis le top 16 avec drapeaux, bilans et sprites ; un clic sur un joueur ouvre le détail de son équipe (talent, types, attaques).
 
-![Détail d'un tournoi avec son top 16](app-tournoi.png)
+![Figure 11 : fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
 
 **Fiche d'un Pokémon** : usage dans le format, winrate avec son intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués.
 
-![Fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
+![Figure 12 : saisie d'un tournoi local](app-saisie.png)
 
-**Saisie d'un tournoi local** : après connexion, « vainqueur seul » ou classement jusqu'au top 16 ; le format se choisit dans une liste et les champs Pokémon proposent les Pokémon connus.
+**Saisie d'un tournoi local** : après connexion, « vainqueur seul » ou classement jusqu'au top 16 ; le format se choisit dans une liste et les champs Pokémon proposent les Pokémon connus.
 
-![Saisie d'un tournoi local](app-saisie.png)
+![Figure 13 : créateur d'équipe : suggestions, archétype, équipes proches](ml-createur-suggestions.png)
 
 **Créateur d'équipe** : avec Incineroar et Rillaboom choisis, le site propose trois Pokémon à ajouter (avec la raison de chaque proposition), l'archétype de l'équipe et les équipes de tournoi les plus proches.
 
-![Créateur d'équipe : suggestions, archétype, équipes proches](ml-createur-suggestions.png)
+![Figure 14 : Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
 **Face-à-face** : probabilité de victoire à niveau de joueur égal, avec un avertissement quand l'effet des équipes n'est pas mesurable.
-
-![Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
 ## 9. Choix et limites
 
 - **Source des tournois** : l'API JSON publique de Limitless, plus stable que du HTML. Tous les joueurs et tous les matchs sont enregistrés, le top 16 seul est affiché : sinon les winrates ne viendraient que de joueurs qui ont gagné.
 - **Pokémon légaux** : ceux joués dans les tournois scrapés du format courant. C'est plus simple que de recopier le règlement. La saisie locale est validée dans le même esprit : un tournoi local ne peut pas introduire un format ou un Pokémon jamais vu dans les tournois scrapés.
-- **Front-end** : FastAPI et Jinja2, sans framework JavaScript : le site n'a besoin que de pages rendues côté serveur, un framework ajouterait une chaîne de build pour peu de gain.
+- **Frontend** : FastAPI et Jinja2, sans framework JavaScript : le site n'a besoin que de pages rendues côté serveur, un framework ajouterait une chaîne de build pour peu de gain.
 - **Appels internes synchrones, sans broker** : si le `tournament-service` est lent, le frontend attend (timeout de 10 s). Un CronJob suffit pour un traitement quotidien.
 - **MySQL est un point de défaillance unique** : une seule réplique, un seul volume. Une vraie mise en production demanderait de la réplication.
 - **Autoscaling sur le CPU seulement**, entre 2 et 4 pods ; la CI (cluster kind sans metrics-server) vérifie que les HPA existent, pas la montée en charge, testée à la main sur minikube. **Observabilité minimale** : les sondes et `kubectl logs`, sans métriques ni traces.
 - **Secrets** : stockés en base64 dans Kubernetes, sans chiffrement par un KMS. **gRPC non chiffré** : le trafic interne est en clair, protégé par la NetworkPolicy et le jeton interne (pas de mTLS, voir la section 2). **JWT** non révocables avant 24 h.
 - **ingress-nginx** : le projet a arrêté sa maintenance en 2026, alors que c'est le seul composant exposé ; une implémentation de Gateway API serait la suite logique.
+- **Qualité des données** : les listes d'équipes sont saisies par les joueurs sur Limitless, avec des fautes de frappe (« fakeout », « Flash Canoon »). Les noms que PokéAPI ne connaît pas restent affichés tels quels, sans type ni détails, et les statistiques les comptent à part de la bonne orthographe.
 - **Images externes** : sprites (dépôt GitHub de PokéAPI) et drapeaux (flagcdn.com) sont chargés par le navigateur ; une URL de sprite qui ne vient pas de PokéAPI est refusée.
 
 ## 10. Apprentissage
 
 Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/07-apprentissage.md). L'objectif est de conseiller le joueur pendant qu'il construit son équipe ; la prédiction des matchs ne sert qu'à retirer le biais du niveau des joueurs.
 
-- **Winrates fiables** : intervalle de Wilson à 95 %, winrate lissé par un prior Beta(5, 5), badge « peu de données » sous 30 matchs. Les winrates sont calculés en SQL par le `tournament-service`.
+- **Winrates fiables** : intervalle de Wilson à 95 %, winrate lissé par un prior Beta(5, 5), badge « peu de données » sous 30 matchs. Les winrates sont calculés en SQL par le `tournament-service`.
 - **Suggestions** : avec un seul Pokémon choisi, classement par co-occurrence dans les équipes du format. Dès deux Pokémon, les 25 équipes de tournoi les plus proches (similarité de Jaccard au carré) votent pour leurs autres Pokémon. Mesure en cachant un Pokémon et en regardant s'il est dans les trois suggestions (hit@3, 18 tournois de test) : avec 5 Pokémon déjà choisis, la co-occurrence le retrouve dans 53 % des cas (29 % avec un seul Pokémon) et les voisins dans 69,5 % ; la première version, fondée sur le winrate des paires, n'atteint que 16 %.
 - **Archétypes** : 12 familles d'équipes par k-means sphérique, recalculées chaque jour par `entrainement`.
 - **Modèle de matchs** : niveau des joueurs (Elo) en décalage fixe, puis un poids par Pokémon (régression logistique L2, NumPy et SciPy).
@@ -185,13 +190,13 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 
 | Palier | Exigence | Ce qui est fait | Preuve |
 |---|---|---|---|
-| 10 | Un service, un Dockerfile, une image Docker Hub, un Deployment et un Service | Quatre services avec Dockerfile, images publiées par la CI, Deployment et Service par service (CronJob pour le scraper) | `dockerhub-tags.png`, `minikube-ressources.png`, `services/*/Dockerfile` |
-| 12 | Une gateway | Ingress ingress-nginx : routage `/api/auth`, `/api`, `/`, TLS, `/internal/` fermé | `minikube-ressources.png` (Ingress), `minikube-smoke-test.png` (HTTPS, 308, 404), `k8s/ingress.yaml` |
-| 14 | Un deuxième service relié | Frontend vers les deux API, scraper vers `tournament-service`, JWT du `user-service` validé par le `tournament-service` | schéma 1, `app-tournoi.png` (données importées), `services/frontend/app/main.py` |
-| 16 | Une base de données | MySQL 8.4, PVC `mysql-data`, un schéma et un compte par service, migrations numérotées | `minikube-ressources.png` (PVC `Bound`), schéma 4 (ci-dessous), `services/*/migrations/` |
-| 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | `minikube-smoke-test.png`, `docker_2fa.png`, `docker_jetons.png`, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
-| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | `gke-smoke-test.png`, `gke-cluster.png`, `infra/gke/` |
-| Bonus | gRPC | `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat proto3 | `gke-cluster.png` (Job du scraper terminé), `minikube-smoke-test.png` (port 50051 fermé au frontend), `tests/test_grpc.py` des deux services |
+| 10 | Un service, un Dockerfile, une image Docker Hub, un Deployment et un Service | Quatre services avec Dockerfile, images publiées par la CI, Deployment et Service par service (CronJob pour le scraper) | figures 1 et 5, `services/*/Dockerfile` |
+| 12 | Une gateway | Ingress ingress-nginx : routage `/api/auth`, `/api`, `/`, TLS, `/internal/` fermé | figure 1 (Ingress), figure 4 (HTTPS, 308, 404), `k8s/ingress.yaml` |
+| 14 | Un deuxième service relié | Frontend vers les deux API, scraper vers `tournament-service`, JWT du `user-service` validé par le `tournament-service` | schéma 1, figure 10 (données importées), `services/frontend/app/main.py` |
+| 16 | Une base de données | MySQL 8.4, PVC `mysql-data`, un schéma et un compte par service, migrations numérotées | figure 1 (PVC `Bound`), schéma 4 (ci-dessous), `services/*/migrations/` |
+| 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | figures 2, 3 et 4, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
+| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | figures 6, 7 et 8, `infra/gke/` |
+| Bonus | gRPC | `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat proto3 | figure 7 (Job du scraper terminé), figure 4 (port 50051 fermé au frontend), `tests/test_grpc.py` des deux services |
 
 Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés étrangères en trait plein, références logiques sans clé étrangère en pointillé rouge, clés étrangères vers les tables de référence (regroupées) en pointillé gris.
 
