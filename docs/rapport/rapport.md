@@ -114,7 +114,7 @@ Le 18 novembre, la version 0.8.0 a été déployée (smoke test 19/19 à l'époq
 
 ## 7. Lancer l'application et ce qu'on doit voir
 
-Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). En résumé :
+Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle, avec les images Docker Hub (section « Démarrage rapide » du README). Étape par étape :
 
 1. **Configuration** : copier `.env.example` en `.env` et le remplir. Les mots de passe ne contiennent que des lettres et des chiffres ; `JWT_SECRET` et `INTERNAL_TOKEN` (deux valeurs différentes) font au moins 32 caractères, sinon le `tournament-service` refuse de démarrer.
 2. **Docker Compose** : `docker compose up --build`, puis http://localhost:8080. Les pages sont vides tant que rien n'est importé : lancer `docker compose run --rm --build scraper`.
