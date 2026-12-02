@@ -5,7 +5,8 @@ metadata:
   name: mysql
 spec:
   replicas: 1
-  # Le Service « mysql » (service.yaml) sert à la fois de nom DNS pour les clients et de Service du StatefulSet.
+  # « mysql » est le Service ClusterIP (service.yaml) partagé avec les clients : pas de nom DNS par pod,
+  # inutile avec une seule réplique. Ne pas le passer en clusterIP: None sur un cluster existant (champ immuable).
   # Une seule réplique, volume ReadWriteOnce : le pod mysql-0 est arrêté avant d'être recréé (jamais deux pods sur le volume).
   serviceName: mysql
   selector:

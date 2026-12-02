@@ -141,7 +141,20 @@ kubectl -n pokemon get pods,svc,pvc,ingress,cronjob
 
 Au premier lancement, les pods `tournament-service` restent en `Init` le temps que MySQL s'initialise. Les données survivent à `kubectl -n pokemon delete pod -l app=mysql` (volume persistant : MySQL est un StatefulSet, son volume `data-mysql-0` est créé par `volumeClaimTemplates`). Comme avec Compose, les bases et leurs comptes ne sont créés qu'au premier démarrage : un cluster déployé avant l'étape 7 repart de zéro avec `kubectl delete namespace pokemon`, puis les commandes ci-dessus.
 
-**Cluster déployé avant le passage de MySQL en StatefulSet** : l'ancien Deployment `mysql` utilisait le volume `mysql-data`, que le StatefulSet ne reprend pas (il crée son propre volume `data-mysql-0`). Un `kubectl apply -k k8s/` par-dessus donnerait donc une base vide, tandis que l'ancien Deployment resterait en place et garderait le volume. Pour conserver les données : exporter les bases avant (`kubectl -n pokemon exec deploy/mysql -- sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --all-databases' > sauvegarde.sql`), supprimer l'ancien Deployment et son volume (`kubectl -n pokemon delete deploy/mysql pvc/mysql-data`), appliquer `kubectl apply -k k8s/`, attendre `pod/mysql-0`, puis réimporter (`kubectl -n pokemon exec -i mysql-0 -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < sauvegarde.sql`). Sinon, repartir de zéro et laisser le scraper recréer les données.
+**Cluster déployé avant le passage de MySQL en StatefulSet** : l'ancien Deployment `mysql` utilisait le volume `mysql-data`, que le StatefulSet ne reprend pas (il crée son propre volume `data-mysql-0`). Danger : l'ancien pod et `mysql-0` portent tous deux le label `app=mysql`, donc le Service `mysql` répartirait les connexions entre l'ancienne base et une base vide. Il ne faut donc pas faire `kubectl apply -k k8s/` par-dessus : arrêter d'abord les services, exporter, supprimer l'ancien Deployment, et seulement ensuite appliquer. Ces commandes (redirections `>` et `<`) se lancent dans Git Bash : PowerShell 5.1 écrit en UTF-16 et n'a pas `<`.
+
+```bash
+kubectl -n pokemon scale deploy/tournament-service deploy/user-service --replicas=0
+kubectl -n pokemon exec deploy/mysql -- sh -c 'mysqldump --single-transaction --databases tournament_db user_db -uroot -p"$MYSQL_ROOT_PASSWORD"' > sauvegarde.sql
+kubectl -n pokemon delete deploy/mysql pvc/mysql-data      # avant l'apply
+kubectl apply -k k8s/                                    # remet les services à 2 réplicas : les arrêter de nouveau pendant l'import
+kubectl -n pokemon scale deploy/tournament-service deploy/user-service --replicas=0
+kubectl -n pokemon wait --for=condition=ready pod/mysql-0 --timeout=300s
+kubectl -n pokemon exec -i mysql-0 -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < sauvegarde.sql
+kubectl -n pokemon scale deploy/tournament-service deploy/user-service --replicas=2
+```
+
+Sinon, repartir de zéro (`kubectl delete namespace pokemon`) et laisser le scraper recréer les données.
 
 L'application répond sur https://pokemon.local. Il faut faire pointer ce nom vers le cluster dans le fichier hosts (`C:\Windows\System32\drivers\etc\hosts` sous Windows, `/etc/hosts` ailleurs) : `127.0.0.1 pokemon.local` sous Windows ou macOS avec `minikube tunnel` lancé dans un autre terminal (pilote Docker), sinon l'adresse donnée par `minikube ip`. Le navigateur prévient que le certificat est auto-signé : l'accepter une fois. Le HTTP est redirigé vers le HTTPS. L'Ingress envoie `/api/auth` au `user-service`, le reste de `/api` au `tournament-service` et tout le reste au frontend ; `/internal/` (l'import) n'est pas exposé hors du cluster.
 

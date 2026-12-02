@@ -41,7 +41,7 @@ connect() { # connect <déploiement> <hôte> <port>
 }
 
 # rollout status attend aussi l'arrêt des anciens pods (« available » est déjà vrai pendant une mise à jour).
-echo "Attente des déploiements..."
+echo "Attente des déploiements et du StatefulSet MySQL..."
 for deployment in $(kubectl -n "$NS" get deployment,statefulset -o name); do
   kubectl -n "$NS" rollout status "$deployment" --timeout=300s >/dev/null
 done
