@@ -62,7 +62,7 @@ Sous Windows, lancer le script depuis Git Bash (installé avec Git) : `bash demo
 
 - Git
 - Docker Desktop (ou Docker Engine + plugin Compose)
-- Pour Kubernetes : minikube (testé avec la 1.39) et kubectl ; sous Windows, Git Bash pour `k8s/smoke-test.sh`
+- Pour Kubernetes : minikube (testé avec la 1.39) et kubectl ; sous Windows, Git Bash pour `k8s/smoke-test.sh` ; sous macOS, `brew install minikube` installe les deux
 - Python 3.12 et [uv](https://docs.astral.sh/uv/) seulement pour développer hors conteneur (tests, lint)
 
 ## Installation
@@ -81,7 +81,7 @@ Les mots de passe ne doivent pas rester vides, et ne contenir que des lettres et
 docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_hex(16))"
 ```
 
-Si MySQL refuse un mot de passe au premier démarrage, son volume reste à moitié initialisé et l'initialisation n'est pas refaite : corriger `.env`, puis `docker compose down -v` (sur Kubernetes, supprimer le namespace `pokemon`, ce qui supprime aussi le volume).
+Si MySQL refuse un mot de passe au premier démarrage, son volume reste à moitié initialisé et l'initialisation n'est pas refaite : corriger `.env`, puis `docker compose down -v` (sur Kubernetes, supprimer le namespace `pokemon` et, sur minikube, le dossier du volume : voir [la section minikube](#déploiement-sur-kubernetes-minikube)).
 
 Un `.env` ancien, sans `INTERNAL_TOKEN`, bloque le `tournament-service` en `CreateContainerConfigError` (clé absente du Secret) : ajouter la variable au `.env`, puis recréer le Secret et redémarrer les pods :
 
@@ -131,7 +131,7 @@ docker compose down -v     # repart d'une base vide
 
 ## Déploiement sur Kubernetes (minikube)
 
-Les images sont tirées de Docker Hub (`belgacemmenad/pokemon-<service>`) : il faut d'abord [publier la version](#publier-une-version) indiquée dans `k8s/kustomization.yaml`, qui fixe le compte et la version des images pour le cluster.
+Les images sont tirées de Docker Hub (`belgacemmenad/pokemon-<service>`), dans la version fixée par `k8s/kustomization.yaml`. Celles de la version rendue sont déjà publiées : rien à construire pour la tester. Après un changement de version, il faut d'abord [la publier](#publier-une-version).
 
 ```bash
 # Calico applique les NetworkPolicy (le réseau par défaut de minikube les ignore).
@@ -170,7 +170,21 @@ kubectl -n pokemon scale deploy/tournament-service deploy/user-service --replica
 
 Sinon, repartir de zéro (`kubectl delete namespace pokemon`) et laisser le scraper recréer les données.
 
+Sur minikube, supprimer le namespace n'efface pas toujours les données : si minikube a été redémarré depuis la création du volume, son provisioner ne reconnaît plus le volume et laisse le dossier sur le nœud, que le prochain volume `mysql-data` réutilise tel quel (anciennes données, anciens mots de passe). Pour repartir vraiment d'une base vide :
+
+```bash
+kubectl delete namespace pokemon
+minikube ssh -- sudo rm -rf /tmp/hostpath-provisioner/pokemon   # dossier des volumes du namespace sur le nœud
+```
+
 L'application répond sur https://pokemon.local. Il faut faire pointer ce nom vers le cluster dans le fichier hosts (`C:\Windows\System32\drivers\etc\hosts` sous Windows, `/etc/hosts` ailleurs) : `127.0.0.1 pokemon.local` sous Windows ou macOS avec `minikube tunnel` lancé dans un autre terminal (pilote Docker), sinon l'adresse donnée par `minikube ip`. Le navigateur prévient que le certificat est auto-signé : l'accepter une fois. Le HTTP est redirigé vers le HTTPS. L'Ingress envoie `/api/auth` au `user-service`, le reste de `/api` au `tournament-service` et tout le reste au frontend ; `/internal/` (l'import) n'est pas exposé hors du cluster.
+
+Sous macOS, ces deux étapes demandent le mot de passe de la session (ports 80 et 443, fichier système), et le tunnel doit rester ouvert pendant les tests :
+
+```bash
+echo "127.0.0.1 pokemon.local" | sudo tee -a /etc/hosts   # une seule fois
+minikube tunnel                                           # dans un autre terminal, demande le mot de passe
+```
 
 Le scraper tourne chaque jour à 6 h, heure de Paris (CronJob), et le modèle de matchup est réentraîné à 7 h (CronJob `entrainement`). Pour lancer le scraper tout de suite :
 
@@ -263,6 +277,32 @@ kubectl -n ingress-nginx get svc ingress-nginx-controller --watch   # attendre l
 
 Ensuite, les commandes de la section minikube à partir de `kubectl apply -f k8s/namespace.yaml` (secrets, certificat, `kubectl apply -k k8s/`), et la vérification de la [sécurité du cluster](#sécurité-du-cluster). Dans le fichier hosts, `pokemon.local` pointe vers l'EXTERNAL-IP : `34.x.x.x pokemon.local`.
 
+Sous macOS ou Linux, les mêmes étapes en bash, depuis la racine du dépôt (outils installés avec Homebrew sous macOS ; Terraform vient du dépôt de HashiCorp, Homebrew ne le fournit plus) :
+
+```bash
+brew install --cask gcloud-cli                                 # macOS
+brew tap hashicorp/tap && brew install hashicorp/tap/terraform # macOS
+gcloud components install gke-gcloud-auth-plugin
+export PATH="$(brew --prefix)/share/google-cloud-sdk/bin:$PATH"  # macOS : sinon le plugin n'est pas trouvé (à mettre aussi dans ~/.zshrc)
+gcloud auth login
+gcloud auth application-default login
+gcloud auth application-default set-quota-project <id-du-projet>
+gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com --project <id-du-projet>
+cd infra/gke
+cp terraform.tfvars.example terraform.tfvars   # y mettre l'identifiant du projet
+terraform init
+terraform apply
+eval "$(terraform output -raw kubectl_credentials)"   # kubectl vise maintenant GKE
+cd ../..
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/cloud/deploy.yaml
+kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
+ip=$(curl -s https://api.ipify.org)
+kubectl -n ingress-nginx patch svc ingress-nginx-controller -p "{\"spec\":{\"loadBalancerSourceRanges\":[\"$ip/32\"]}}"
+kubectl -n ingress-nginx get svc ingress-nginx-controller --watch   # attendre l'EXTERNAL-IP, puis Ctrl+C
+```
+
+Le fichier hosts se modifie comme pour minikube : `echo "<EXTERNAL-IP> pokemon.local" | sudo tee -a /etc/hosts`.
+
 Pour tout supprimer, dans cet ordre. Le disque de MySQL et l'équilibreur de charge ne sont supprimés que par le cluster lui-même : s'il disparaît avant eux, ils restent facturés.
 
 ```powershell
@@ -274,6 +314,8 @@ terraform destroy
 cd ..\..
 kubectl config use-context minikube   # kubectl vise de nouveau minikube
 ```
+
+Sous macOS ou Linux, mêmes commandes avec `cd infra/gke` et `cd ../..`.
 
 ## Publier une version
 
