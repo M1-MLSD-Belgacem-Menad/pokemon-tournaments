@@ -56,9 +56,11 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 - **Secrets** : `app-secrets` (mots de passe, `JWT_SECRET`, `INTERNAL_TOKEN`) est créé à la main depuis `.env`, jamais dans le dépôt, et lu par `secretKeyRef`. `pokemon-tls` contient le certificat auto-signé.
 - **CronJobs** `scraper` (0 6 * * *) et `entrainement` (0 7 * * *) : `timeZone: Europe/Paris`, `concurrencyPolicy: Forbid`, `backoffLimit: 0`.
 - **Ressources** : requêtes et limites de CPU et de mémoire sur chaque conteneur, calées sur des mesures faites sur minikube (commentaires des manifestes). Le scraper n'est pas un pod permanent : il n'occupe de la mémoire que pendant son exécution.
-- **Autoscaling** (`k8s/hpa.yaml`) : un HorizontalPodAutoscaler `autoscaling/v2` par service sans état fait varier le nombre de pods de 2 à 4, avec une cible de 70 % des requests CPU (moyenne des pods), lue par metrics-server (addon de minikube, déjà présent sur GKE). Les Deployments n'ont pas de champ `replicas` : sinon chaque `kubectl apply` ramènerait le nombre de pods à cette valeur en pleine charge. Testé sur minikube le 2 décembre : sous 4 minutes de charge, le `tournament-service` est monté à 4 pods (277 % des requests CPU) et le frontend à 3, puis tout est redescendu à 2 pods 5 à 9 minutes après la fin de la charge (fenêtre de stabilisation par défaut de 5 minutes). MySQL n'est pas concerné : une base à une seule réplique ne se duplique pas en ajoutant des pods.
+- **Autoscaling** (`k8s/hpa.yaml`) : un HorizontalPodAutoscaler `autoscaling/v2` par service sans état fait varier le nombre de pods de 2 à 4, avec une cible de 70 % des requests CPU (moyenne des pods), lue par metrics-server (addon de minikube, déjà présent sur GKE). Les Deployments n'ont pas de champ `replicas` : sinon chaque `kubectl apply` ramènerait le nombre de pods à cette valeur en pleine charge. Testé sur minikube le 2 décembre avec les images 1.0.4 (figure 2) : sous 4 min 30 de charge (24 clients en parallèle sur les pages du site), le `tournament-service` est monté à 4 pods en 1 min 30 (258 % des requests CPU), le frontend et le `user-service` à 3 ; tout redescend à 2 pods après la fenêtre de stabilisation par défaut de 5 minutes. Au pic, MySQL consomme 676m de CPU : c'est lui qui limite alors le débit. MySQL n'est pas concerné : une base à une seule réplique ne se duplique pas en ajoutant des pods.
 
 ![Figure 1 : pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)](minikube-ressources.png)
+
+![Figure 2 : HorizontalPodAutoscaler avant et pendant la charge, puis CPU des pods (minikube, images 1.0.4)](minikube-hpa-charge.png)
 
 ## 4. Sécurité (palier 18)
 
@@ -76,17 +78,17 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 | Registre Docker Hub | Double authentification et un seul jeton d'accès, `github-ci`, limité à « Repo Read & Write », qui expire le 1er mars 2027. |
 | CI | `permissions: contents: read` ; les actions tierces du job `publish` (QEMU, Buildx, login Docker Hub), qui manipulent le jeton Docker Hub, sont figées par SHA de commit. |
 
-![Figure 2 : double authentification activée sur Docker Hub](docker_2fa.png)
+![Figure 3 : double authentification activée sur Docker Hub](docker_2fa.png)
 
-![Figure 3 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
+![Figure 4 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
 
-Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 sur 27 sur minikube avec les images 1.0.1 ; 30 sur 30 le 2 décembre, avec les trois vérifications des HPA) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé.
+Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (30 sur 30 sur minikube avec les images 1.0.4, dont les trois vérifications des HPA ; 27 sur 27 en 1.0.1, avant l'autoscaling) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé.
 
-![Figure 4 : smoke test sur minikube, 27 vérifications sur 27 (images 1.0.1)](minikube-smoke-test.png)
+![Figure 5 : smoke test sur minikube, 30 vérifications sur 30 (images 1.0.4, 2 décembre)](minikube-smoke-test.png)
 
 Chaque ligne du smoke test commence par « ok » quand le résultat attendu est obtenu : ouvert pour un flux autorisé, bloqué pour un flux interdit (frontend vers MySQL et vers le port gRPC 50051, par exemple), refusé pour une lecture de secret par un compte de service.
 
-Les captures de terminal (figures 1, 4, 6 et 7) datent des versions 1.0.1 et 0.8.0. Les versions suivantes n'ont pas changé ce qu'elles montrent, à part les trois HorizontalPodAutoscaler ajoutés en 1.0.3 (smoke test 30/30, vérifié par la CI).
+Les captures de terminal des figures 1, 7 et 8 datent des versions 1.0.1 et 0.8.0 ; les versions suivantes n'ont pas changé ce qu'elles montrent, à part les trois HorizontalPodAutoscaler ajoutés en 1.0.3 (figures 2 et 5).
 
 ## 5. CI/CD et qualité
 
@@ -101,7 +103,7 @@ Les captures de terminal (figures 1, 4, 6 et 7) datent des versions 1.0.1 et 0.8
 - **Scraper** : une pause entre requêtes, un `User-Agent` explicite, et une nouvelle tentative après un 429 en respectant l'en-tête `Retry-After`.
 - Une branche et une PR par tâche, CI verte avant fusion.
 
-![Figure 5 : étiquettes des quatre dépôts Docker Hub, de 0.8.0 à 1.0.4 (sortie de l'API Docker Hub, 2 décembre)](dockerhub-tags.png)
+![Figure 6 : étiquettes des quatre dépôts Docker Hub, de 0.8.0 à 1.0.4 (sortie de l'API Docker Hub, 2 décembre)](dockerhub-tags.png)
 
 ## 6. Cloud : GKE avec Terraform
 
@@ -109,13 +111,13 @@ Les captures de terminal (figures 1, 4, 6 et 7) datent des versions 1.0.1 et 0.8
 
 Le 18 novembre, la version 0.8.0 a été déployée (smoke test 19/19 à l'époque) ; le 1er décembre, la version 1.0.1 a passé le smoke test 27/27 sur GKE. Le cluster est détruit après chaque série de captures (`terraform destroy`) : il coûte environ 0,15 $ de l'heure. Tant qu'il tourne, l'application est joignable par son adresse publique ; l'équilibreur est limité à notre adresse IP (`loadBalancerSourceRanges`, section GKE du README).
 
-Les trois captures suivantes sont la preuve du palier 20. La figure 6 montre la sortie du smoke test du 1er décembre sur le cluster GKE (contexte `gke_…`, images 1.0.1) : 27 vérifications sur 27. La figure 7 (18 novembre, version 0.8.0) montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public. La figure 8 est la page d'accueil de ce même cluster : les 26 tournois y ont été importés par un Job lancé depuis le CronJob du scraper, dans la base MySQL du cluster.
+Les trois captures suivantes sont la preuve du palier 20. La figure 7 montre la sortie du smoke test du 1er décembre sur le cluster GKE (contexte `gke_…`, images 1.0.1) : 27 vérifications sur 27. La figure 8 (18 novembre, version 0.8.0) montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public. La figure 9 est la page d'accueil de ce même cluster : les 26 tournois y ont été importés par un Job lancé depuis le CronJob du scraper, dans la base MySQL du cluster.
 
-![Figure 6 : smoke test 27/27 sur le cluster GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
+![Figure 7 : smoke test 27/27 sur le cluster GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
 
-![Figure 7 : cluster GKE (18 novembre) : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
+![Figure 8 : cluster GKE (18 novembre) : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
 
-![Figure 8 : page d'accueil servie par le cluster GKE (18 novembre) : 26 tournois importés par un Job lancé depuis le CronJob du scraper](gke-liste.png)
+![Figure 9 : page d'accueil servie par le cluster GKE (18 novembre) : 26 tournois importés par un Job lancé depuis le CronJob du scraper](gke-liste.png)
 
 ## 7. Lancer l'application et ce qu'on doit voir
 
@@ -132,27 +134,27 @@ Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-M
 
 Pages vues dans le thème sombre (le thème suit celui du système, un bouton permet de le changer). Prises le 1er décembre sur des minikube alimentés par le scraper : le créateur, la fiche et le Face-à-face viennent d'un cluster à 105 tournois M-C, la liste et la saisie d'un cluster à 9 tournois, le détail d'un tournoi du cluster de vérification (5 tournois).
 
-![Figure 9 : liste des tournois](app-liste.png)
+![Figure 10 : liste des tournois](app-liste.png)
 
 **Liste des tournois** : nombre de tournois, de participations et de formats, puis les tournois du plus récent au plus ancien.
 
-![Figure 10 : détail d'un tournoi avec son top 16](app-tournoi.png)
+![Figure 11 : détail d'un tournoi avec son top 16](app-tournoi.png)
 
 **Détail d'un tournoi** : podium avec les équipes complètes, puis le top 16 avec drapeaux, bilans et sprites ; un clic sur un joueur ouvre le détail de son équipe (talent, types, attaques).
 
-![Figure 11 : fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
+![Figure 12 : fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
 
 **Fiche d'un Pokémon** : usage dans le format, winrate avec son intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués.
 
-![Figure 12 : saisie d'un tournoi local](app-saisie.png)
+![Figure 13 : saisie d'un tournoi local](app-saisie.png)
 
 **Saisie d'un tournoi local** : après connexion, « vainqueur seul » ou classement jusqu'au top 16 ; le format se choisit dans une liste et les champs Pokémon proposent les Pokémon connus.
 
-![Figure 13 : créateur d'équipe : suggestions, archétype, équipes proches](ml-createur-suggestions.png)
+![Figure 14 : créateur d'équipe : suggestions, archétype, équipes proches](ml-createur-suggestions.png)
 
 **Créateur d'équipe** : avec Incineroar et Rillaboom choisis, le site propose trois Pokémon à ajouter (avec la raison de chaque proposition), l'archétype de l'équipe et les équipes de tournoi les plus proches.
 
-![Figure 14 : Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
+![Figure 15 : Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
 **Face-à-face** : probabilité de victoire à niveau de joueur égal, avec un avertissement quand l'effet des équipes n'est pas mesurable.
 
@@ -190,13 +192,13 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 
 | Palier | Exigence | Ce qui est fait | Preuve |
 |---|---|---|---|
-| 10 | Un service, un Dockerfile, une image Docker Hub, un Deployment et un Service | Quatre services avec Dockerfile, images publiées par la CI, Deployment et Service par service (CronJob pour le scraper) | figures 1 et 5, `services/*/Dockerfile` |
-| 12 | Une gateway | Ingress ingress-nginx : routage `/api/auth`, `/api`, `/`, TLS, `/internal/` fermé | figure 1 (Ingress), figure 4 (HTTPS, 308, 404), `k8s/ingress.yaml` |
-| 14 | Un deuxième service relié | Frontend vers les deux API, scraper vers `tournament-service`, JWT du `user-service` validé par le `tournament-service` | schéma 1, figure 10 (données importées), `services/frontend/app/main.py` |
+| 10 | Un service, un Dockerfile, une image Docker Hub, un Deployment et un Service | Quatre services avec Dockerfile, images publiées par la CI, Deployment et Service par service (CronJob pour le scraper) | figures 1 et 6, `services/*/Dockerfile` |
+| 12 | Une gateway | Ingress ingress-nginx : routage `/api/auth`, `/api`, `/`, TLS, `/internal/` fermé | figure 1 (Ingress), figure 5 (HTTPS, 308, 404), `k8s/ingress.yaml` |
+| 14 | Un deuxième service relié | Frontend vers les deux API, scraper vers `tournament-service`, JWT du `user-service` validé par le `tournament-service` | schéma 1, figure 11 (données importées), `services/frontend/app/main.py` |
 | 16 | Une base de données | MySQL 8.4, PVC `mysql-data`, un schéma et un compte par service, migrations numérotées | figure 1 (PVC `Bound`), schéma 4 (ci-dessous), `services/*/migrations/` |
-| 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | figures 2, 3 et 4, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
-| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | figures 6, 7 et 8, `infra/gke/` |
-| Bonus | gRPC | `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat proto3 | figure 7 (Job du scraper terminé), figure 4 (port 50051 fermé au frontend), `tests/test_grpc.py` des deux services |
+| 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | figures 3, 4 et 5, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
+| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | figures 7, 8 et 9, `infra/gke/` |
+| Bonus | gRPC | `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat proto3 | figure 8 (Job du scraper terminé), figure 5 (port 50051 fermé au frontend), `tests/test_grpc.py` des deux services |
 
 Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés étrangères en trait plein, références logiques sans clé étrangère en pointillé rouge, clés étrangères vers les tables de référence (regroupées) en pointillé gris.
 
