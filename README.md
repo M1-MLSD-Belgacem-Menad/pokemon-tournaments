@@ -170,7 +170,7 @@ kubectl -n pokemon scale deploy/tournament-service deploy/user-service --replica
 
 Sinon, repartir de zéro (`kubectl delete namespace pokemon`) et laisser le scraper recréer les données.
 
-Sur minikube, supprimer le namespace n'efface pas toujours les données : si minikube a été redémarré depuis la création du volume, son provisioner ne reconnaît plus le volume et laisse le dossier sur le nœud, que le prochain volume `mysql-data` réutilise tel quel (anciennes données, anciens mots de passe). Pour repartir vraiment d'une base vide :
+Sur minikube, supprimer le namespace n'efface pas toujours les données : si minikube a été redémarré depuis la création du volume, son provisioner ne reconnaît plus le volume et laisse le dossier sur le nœud, que le prochain volume `data-mysql-0` réutilise tel quel (anciennes données, anciens mots de passe). Pour repartir vraiment d'une base vide :
 
 ```bash
 kubectl delete namespace pokemon
