@@ -42,7 +42,7 @@ connect() { # connect <déploiement> <hôte> <port>
 
 # rollout status attend aussi l'arrêt des anciens pods (« available » est déjà vrai pendant une mise à jour).
 echo "Attente des déploiements..."
-for deployment in $(kubectl -n "$NS" get deployment -o name); do
+for deployment in $(kubectl -n "$NS" get deployment,statefulset -o name); do
   kubectl -n "$NS" rollout status "$deployment" --timeout=300s >/dev/null
 done
 
@@ -108,7 +108,7 @@ check "compte lecteur : lire les secrets" no "$(can_i lecteur get secrets)"
 for d in frontend tournament-service user-service; do
   check "$d tourne en nobody" 65534 "$(kubectl -n "$NS" exec "deploy/$d" -c "$d" -- id -u)"
 done
-check "mysql tourne sous l'utilisateur mysql" 999 "$(kubectl -n "$NS" exec deploy/mysql -c mysql -- id -u)"
+check "mysql tourne sous l'utilisateur mysql" 999 "$(kubectl -n "$NS" exec statefulset/mysql -c mysql -- id -u)"
 # Pod Security « restricted » : un pod sans securityContext (root possible) est refusé par l'API.
 psa=$(kubectl -n "$NS" run psa-test --image=busybox --restart=Never --dry-run=server -- true 2>&1 || true)
 check "pod non conforme refusé par Pod Security" refusé \

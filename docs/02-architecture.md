@@ -209,7 +209,7 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 - `namespace.yaml` : namespace `pokemon`, Pod Security `restricted`
 - `rbac.yaml` : ServiceAccounts, Role et RoleBinding `lecteur`
 - `network-policies.yaml` : refus par défaut et listes blanches
-- `mysql/` : `deployment.yaml`, `service.yaml`, `pvc.yaml`, `initdb/user-db.sh` (ConfigMap `mysql-initdb`)
+- `mysql/` : `statefulset.yaml`, `service.yaml`, `initdb/user-db.sh` (ConfigMap `mysql-initdb`)
 - `tournament/` : `deployment.yaml`, `service.yaml`, `cronjob-entrainement.yaml`
 - `user/` : `deployment.yaml`, `service.yaml`
 - `frontend/` : `deployment.yaml`, `service.yaml`
@@ -221,7 +221,7 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 
 - Services Kubernetes en `ClusterIP` ; seul l'Ingress est exposé.
 - Mots de passe MySQL, clé JWT et jeton interne dans le Secret `app-secrets`, jamais dans le dépôt.
-- MySQL avec un **PersistentVolumeClaim** (T-08 « système de fichiers »).
+- MySQL en **StatefulSet** avec un volume persistant (`volumeClaimTemplates`) (T-08 « système de fichiers »).
 - Sondes : `livenessProbe` sur `/health` (sans base) ; `readinessProbe` sur `/ready` (base jointe) pour `tournament-service` et `user-service`, sur `/health` pour le frontend ; `startupProbe` pendant les migrations.
 - Images `belgacemmenad/pokemon-tournament`, `pokemon-user`, `pokemon-frontend` et `pokemon-scraper`, étiquette = version, sur Docker Hub (T-05, V-04).
 

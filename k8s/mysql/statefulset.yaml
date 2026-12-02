@@ -1,12 +1,13 @@
 # Le Secret "app-secrets" n'est pas dans le dépôt : il se crée à la main depuis .env (voir le README).
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: mysql
 spec:
   replicas: 1
-  strategy:
-    type: Recreate  # le volume ReadWriteOnce ne peut pas être monté par deux pods à la fois
+  # Le Service « mysql » (service.yaml) sert à la fois de nom DNS pour les clients et de Service du StatefulSet.
+  # Une seule réplique, volume ReadWriteOnce : le pod mysql-0 est arrêté avant d'être recréé (jamais deux pods sur le volume).
+  serviceName: mysql
   selector:
     matchLabels:
       app: mysql
@@ -97,6 +98,13 @@ spec:
         - { name: run, emptyDir: {} }
         - { name: tmp, emptyDir: {} }
         - { name: files, emptyDir: {} }
-        - name: data
-          persistentVolumeClaim:
-            claimName: mysql-data
+  # Un volume par pod (PVC « data-mysql-0 »), créé avec le StatefulSet : il survit à la suppression du pod,
+  # et n'est supprimé qu'avec le namespace.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

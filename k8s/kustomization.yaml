@@ -4,8 +4,7 @@ resources:
   - namespace.yaml
   - rbac.yaml
   - network-policies.yaml
-  - mysql/pvc.yaml
-  - mysql/deployment.yaml
+  - mysql/statefulset.yaml
   - mysql/service.yaml
   - tournament/deployment.yaml
   - tournament/service.yaml
