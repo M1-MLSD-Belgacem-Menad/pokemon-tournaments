@@ -52,7 +52,7 @@
 
 - [x] Clone propre du dépôt sur une autre machine (ou dossier vide) (14 oct., tests verts)
 - [x] `docker compose up --build` démarre tout, l'appli est utilisable (vérifié le 1er déc. sur un clone propre : 4 services `healthy`, scraper, entraînement, pages, création de compte et saisie d'un tournoi ; version v1.0.0 puis v1.0.1)
-- [x] Le déploiement minikube suit le README à la lettre, sans étape manquante (vérifié le 1er déc. sur un minikube neuf, images Docker Hub : smoke test vert du premier coup, 27/27 avec la v1.0.1)
+- [x] Le déploiement minikube suit le README à la lettre, sans étape manquante (vérifié le 1er déc. sur un minikube neuf, images Docker Hub : smoke test vert du premier coup, 27/27 avec la v1.0.1 ; étape metrics-server ajoutée en 1.0.3, vérifiée le 2 déc. sur minikube en 1.0.4 : 30/30)
 - [x] CI verte sur le dernier commit de `main` (tag `v1.0.4` à revérifier après sa publication ; `v1.0.3` vert le 2 déc. ; à revérifier après chaque fusion)
 - [x] Tags `v1.0.0`, `v1.0.1` (correctif du scraper) puis `v1.0.2` (retouches d'affichage) `v1.0.3` (autoscaling, `demo.sh`) et `v1.0.4` (20 tournois avec Compose, `demo.sh plus`, message quand les données manquent), avec leurs GitHub Releases correspondantes ; `newTag` à jour dans `k8s/kustomization.yaml`
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
