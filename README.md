@@ -125,6 +125,8 @@ Les images sont tirées de Docker Hub (`belgacemmenad/pokemon-<service>`) : il f
 # Sur une machine à 8 Go : donner 6 Go à Docker Desktop (Settings > Resources) et ajouter --memory=4096.
 minikube start --cni=calico
 minikube addons enable ingress
+# metrics-server : les HorizontalPodAutoscaler (k8s/hpa.yaml) lisent la charge CPU des pods.
+minikube addons enable metrics-server
 # Sans cette attente, le premier kubectl apply -k échoue (le webhook de l'Ingress n'est pas encore prêt).
 kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
 
@@ -142,6 +144,8 @@ kubectl -n pokemon get pods,svc,pvc,ingress,cronjob
 Au premier lancement, les pods `tournament-service` restent en `Init` le temps que MySQL s'initialise. Les données survivent à `kubectl -n pokemon delete pod -l app=mysql` (volume persistant). Comme avec Compose, les bases et leurs comptes ne sont créés qu'au premier démarrage : un cluster déployé avant l'étape 7 repart de zéro avec `kubectl delete namespace pokemon`, puis les commandes ci-dessus.
 
 L'application répond sur https://pokemon.local. Il faut faire pointer ce nom vers le cluster dans le fichier hosts (`C:\Windows\System32\drivers\etc\hosts` sous Windows, `/etc/hosts` ailleurs) : `127.0.0.1 pokemon.local` sous Windows ou macOS avec `minikube tunnel` lancé dans un autre terminal (pilote Docker), sinon l'adresse donnée par `minikube ip`. Le navigateur prévient que le certificat est auto-signé : l'accepter une fois. Le HTTP est redirigé vers le HTTPS. L'Ingress envoie `/api/auth` au `user-service`, le reste de `/api` au `tournament-service` et tout le reste au frontend ; `/internal/` (l'import) n'est pas exposé hors du cluster.
+
+Autoscaling : `k8s/hpa.yaml` fait varier de 2 à 4 pods le frontend, le `tournament-service` et le `user-service` (cible : 70 % des requests CPU, lue par metrics-server ; `kubectl -n pokemon get hpa`, les pourcentages apparaissent après une minute environ). Les Deployments n'ont donc pas de `replicas` : le HPA en est seul maître, et un `kubectl apply` en pleine charge ne ramène pas le nombre de pods à 2. Après un déploiement à partir d'une ancienne version qui fixait `replicas: 2`, le premier apply passe brièvement à 1 pod, puis le HPA remonte à 2.
 
 Le scraper tourne chaque jour à 6 h, heure de Paris (CronJob), et le modèle de matchup est réentraîné à 7 h (CronJob `entrainement`). Pour lancer le scraper tout de suite :
 

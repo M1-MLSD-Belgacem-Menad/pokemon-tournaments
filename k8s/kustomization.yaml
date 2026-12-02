@@ -14,6 +14,7 @@ resources:
   - frontend/deployment.yaml
   - frontend/service.yaml
   - ingress.yaml
+  - hpa.yaml
   - scraper/cronjob.yaml
   - tournament/cronjob-entrainement.yaml
 # Même script d'initialisation que Compose (k8s/mysql/initdb/).
