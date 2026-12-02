@@ -716,7 +716,7 @@ def test_face_a_face_sans_modele(stats_api):
     stats_api[0]["http://api/api/predict?format=F1&a=X&b=Y"] = 404
     resp = client.get("/versus", params={"format": "F1", "a": "X", "b": "Y"})
     assert resp.status_code == 200 and "pas encore entraîné" in resp.text
-    assert "SCRAPE_LIMIT=40 ./demo.sh compose" in resp.text  # charger plus de tournois
+    assert "./demo.sh plus" in resp.text  # charger plus de tournois
 
 
 def test_builder_connecte_montre_mes_equipes(stats_api):
@@ -886,7 +886,7 @@ def test_builder_sans_archetypes_propose_plus_de_donnees(stats_api):
     stats_api[0]["http://api/api/archetypes/match?format=F1&pokemon=X&pokemon=Y"] = 404
     resp = client.get("/builder", params={"format": "F1", "p": ["X", "Y"]})
     assert resp.status_code == 200 and "Pas encore d&#39;archétypes" in resp.text
-    assert "SCRAPE_LIMIT=40 ./demo.sh compose" in resp.text
+    assert "./demo.sh plus" in resp.text
 
 
 def test_builder_sans_archetype_si_l_api_echoue(stats_api):

@@ -53,6 +53,7 @@ git clone https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments.git
 cd pokemon-tournaments
 ./demo.sh compose     # Docker Compose, puis http://localhost:8080
 ./demo.sh minikube    # variante Kubernetes (minikube, kubectl et curl en plus) : smoke test, puis https://pokemon.local
+./demo.sh plus        # importe les 50 derniers tournois (./demo.sh plus 80 : les 80 derniers) et réentraîne le modèle
 ./demo.sh stop        # arrête et supprime ce que le script a lancé (le .env est gardé)
 ```
 
