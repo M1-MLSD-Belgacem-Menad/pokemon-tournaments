@@ -4,9 +4,9 @@ Application web autour des résultats de tournois Pokémon : recensement des tou
 
 Binôme : Menad Acheraiou et Belgacem Smaali (Master 1 MLSD).
 
-Liens : [Release v1.0.2](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.2) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
+Liens : [Release v1.0.3](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.3) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
 
-> **Statut** : version rendue `v1.0.2` (v1.0.1 et des retouches d'affichage : décimales à la française, textes). Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur la v1.0.1 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, CronJobs `scraper` et `entrainement`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
+> **Statut** : version rendue `v1.0.3` (v1.0.2, plus l'autoscaling horizontal des trois services sans état et le script `demo.sh`). Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur la v1.0.1 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, HorizontalPodAutoscaler, CronJobs `scraper` et `entrainement`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
 
 ## Documentation
 
@@ -139,6 +139,8 @@ Les images sont tirées de Docker Hub (`belgacemmenad/pokemon-<service>`), dans 
 # Sur une machine à 8 Go : donner 6 Go à Docker Desktop (Settings > Resources) et ajouter --memory=4096.
 minikube start --cni=calico
 minikube addons enable ingress
+# metrics-server : les HorizontalPodAutoscaler (k8s/hpa.yaml) lisent la charge CPU des pods.
+minikube addons enable metrics-server
 # Sans cette attente, le premier kubectl apply -k échoue (le webhook de l'Ingress n'est pas encore prêt).
 kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
 
@@ -170,6 +172,8 @@ Sous macOS, ces deux étapes demandent le mot de passe de la session (ports 80 e
 echo "127.0.0.1 pokemon.local" | sudo tee -a /etc/hosts   # une seule fois
 minikube tunnel                                           # dans un autre terminal, demande le mot de passe
 ```
+
+Autoscaling : `k8s/hpa.yaml` fait varier de 2 à 4 pods le frontend, le `tournament-service` et le `user-service` (cible : 70 % des requests CPU, lue par metrics-server ; `kubectl -n pokemon get hpa`, les pourcentages apparaissent après une minute environ). Les Deployments n'ont donc pas de `replicas` : le HPA en est seul maître, et un `kubectl apply` en pleine charge ne ramène pas le nombre de pods à 2. Au premier apply (cluster neuf, ou mise à jour d'une version qui fixait `replicas: 2`), chaque Deployment démarre ou passe brièvement à 1 pod, puis le HPA remonte à 2 en une quinzaine de secondes. Attention : `kubectl scale --replicas=0` désactive le HPA jusqu'au prochain `scale` vers une valeur non nulle.
 
 Le scraper tourne chaque jour à 6 h, heure de Paris (CronJob), et le modèle de matchup est réentraîné à 7 h (CronJob `entrainement`). Pour lancer le scraper tout de suite :
 
@@ -307,7 +311,7 @@ Sous macOS ou Linux, mêmes commandes avec `cd infra/gke` et `cd ../..`.
 Au push d'un tag `v*`, si le lint, les tests et le déploiement de vérification passent, la CI construit les images et les publie sur Docker Hub avec la version du tag (`v0.1.0` donne `pokemon-tournament:0.1.0`). Chaque image existe en `amd64` (PC, GKE) et en `arm64` (Mac Apple Silicon) : Docker et Kubernetes tirent automatiquement la variante du processeur. Il faut une fois les secrets GitHub `DOCKERHUB_USERNAME` (le compte Docker Hub en minuscules, le même que dans `k8s/kustomization.yaml`) et `DOCKERHUB_TOKEN` (*Settings > Secrets and variables > Actions*).
 
 ```bash
-git tag v<version>        # par exemple v1.0.2, la version de k8s/kustomization.yaml
+git tag v<version>        # par exemple v1.0.3, la version de k8s/kustomization.yaml
 git push origin v<version>
 ```
 

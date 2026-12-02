@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: user-service
 spec:
-  replicas: 2  # sans état ; les migrations au démarrage sont protégées par un verrou MySQL
+  # plusieurs pods (HPA) : sans état ; les migrations au démarrage sont protégées par un verrou MySQL
   selector:
     matchLabels:
       app: user-service

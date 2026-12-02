@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Vérifie un déploiement de k8s/ sur le cluster visé par kubectl (minikube, kind en CI, GKE) :
 # pods prêts, gateway en HTTPS, /internal/ fermé, limite de débit de la connexion, NetworkPolicy,
-# droits des comptes de service, Pod Security.
+# droits des comptes de service, Pod Security, HorizontalPodAutoscaler (existence).
 # Prérequis : kubectl apply -k k8s/ fait, ingress-nginx installé. Pas besoin de /etc/hosts ni de tunnel.
 # Usage : k8s/smoke-test.sh
 set -euo pipefail
@@ -61,6 +61,13 @@ for _ in $(seq 30); do
   codes="$(status GET "https://$HOST:$HTTPS_PORT/health") $(status GET "https://$HOST:$HTTPS_PORT/api/formats")"
   codes="$codes $(status GET "https://$HOST:$HTTPS_PORT/api/auth/me")"
   case "$codes" in *000* | *404* | *503*) sleep 2 ;; *) break ;; esac
+done
+
+echo "Autoscaling"
+# Existence et cible seulement : les métriques demandent metrics-server (absent du kind de la CI) et du temps.
+for d in frontend tournament-service user-service; do
+  check "HPA $d : cible CPU définie" 70 \
+    "$(kubectl -n "$NS" get hpa "$d" -o jsonpath='{.spec.metrics[0].resource.target.averageUtilization}' 2>/dev/null || true)"
 done
 
 echo "Gateway"

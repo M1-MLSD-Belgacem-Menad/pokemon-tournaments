@@ -14,6 +14,7 @@ resources:
   - frontend/deployment.yaml
   - frontend/service.yaml
   - ingress.yaml
+  - hpa.yaml
   - scraper/cronjob.yaml
   - tournament/cronjob-entrainement.yaml
 # Même script d'initialisation que Compose (k8s/mysql/initdb/).
@@ -25,13 +26,13 @@ configMapGenerator:
 images:
   - name: pokemon-tournament
     newName: belgacemmenad/pokemon-tournament
-    newTag: "1.0.2"
+    newTag: "1.0.3"
   - name: pokemon-frontend
     newName: belgacemmenad/pokemon-frontend
-    newTag: "1.0.2"
+    newTag: "1.0.3"
   - name: pokemon-scraper
     newName: belgacemmenad/pokemon-scraper
-    newTag: "1.0.2"
+    newTag: "1.0.3"
   - name: pokemon-user
     newName: belgacemmenad/pokemon-user
-    newTag: "1.0.2"
+    newTag: "1.0.3"
