@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import types, reliability %}
+{% from "_macros.html" import types, reliability, plus_de_donnees %}
 {% block title %}Créer une équipe{% endblock %}
 {% macro pct(r) %}{% if r.winrate is not none %}{{ (r.winrate * 100) | fr(1) }} %{% else %}-{% endif %}{% endmacro %}
 {% macro rate(r) %}<td class="num strong rate{% if r.winrate is not none and r.winrate < 0.5 %} low{% endif %}" style="--w: {{ ((r.winrate or 0) * 100) | round(1) }}">{{ pct(r) }}</td>{% endmacro %}
@@ -46,6 +46,10 @@
 {% endfor %}
 </ul>
 <p class="meta">Avec un seul Pokémon : classement par fréquence d'association dans les équipes de ce format. À partir de deux : les 25 équipes de tournoi les plus proches de la tienne votent pour leurs autres Pokémon. Ce sont les méthodes qui retrouvent le mieux les choix réels des joueurs (voir la documentation). Le winrate des équipes qui jouent la paire est affiché à titre indicatif : il dépend aussi du niveau des joueurs et ne sert pas au classement.</p>
+{% endif %}
+{% if no_archetypes %}
+<h2>Archétype de ton équipe</h2>
+{{ plus_de_donnees("Pas encore d'archétypes pour ce format : il faut au moins 500 équipes en base.") }}
 {% endif %}
 {% if archetype and not archetype.archetype and archetype.runner_up and not archetype.runner_up.divers %}
 <h2>Archétype de ton équipe</h2>

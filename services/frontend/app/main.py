@@ -361,7 +361,10 @@ def builder_page(request: Request, fmt: str | None, chosen: list[str], **extra):
             ctx["matchups"] = api_get(f"/api/stats/matchups/batch?{q5}")
             if len(chosen) < TEAM_SIZE:
                 ctx["suggestions"] = suggestions(fmt, chosen)
-            ctx["archetype"] = optional(f"/api/archetypes/match?{q}")
+            try:
+                ctx["archetype"] = api_get(f"/api/archetypes/match?{q}")
+            except HTTPException as e:  # section facultative, comme optional()
+                ctx["no_archetypes"] = e.status_code == 404  # pas encore d'archétypes
             if len(chosen) >= 2:  # avec un seul Pokémon, toutes ses équipes se valent
                 ctx["similar"] = optional(f"/api/similar-teams?{q}")
     if token := request.cookies.get("token"):
