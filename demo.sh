@@ -78,6 +78,7 @@ minikube_() {
   echo "== Cluster minikube « $PROFIL » (kubectl le vise ensuite)"
   minikube start -p "$PROFIL" --cni=calico --memory=4096
   minikube -p "$PROFIL" addons enable ingress
+  minikube -p "$PROFIL" addons enable metrics-server   # lu par les HorizontalPodAutoscaler (k8s/hpa.yaml)
   kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
   echo "== Déploiement (images $VERSION)"
   kubectl apply -f k8s/namespace.yaml
