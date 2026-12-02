@@ -12,13 +12,13 @@ digraph ci {
   subgraph cluster_test {
     label="test (matrice, MySQL 8.4 en service container)\npuis docker build et Trivy sur l'image\n(bloquant au tag v* seulement)"; style=dashed; color="#718096";
     t1 [label="tournament-service\n111 tests"]; t2 [label="user-service\n23 tests"];
-    t3 [label="scraper\n39 tests"]; t4 [label="frontend\n52 tests"];
+    t3 [label="scraper\n39 tests"]; t4 [label="frontend\n54 tests"];
   }
 
-  deploy [label="deploy\ncluster kind jetable,\ningress-nginx, images construites,\nk8s/smoke-test.sh (27 vérifications)", fillcolor="#e2f5df"];
+  deploy [label="deploy\ncluster kind jetable,\ningress-nginx, images construites,\nk8s/smoke-test.sh (30 vérifications)", fillcolor="#e2f5df"];
 
   publish [label="publish (tag v* seulement)\nbuildx + QEMU\namd64 et arm64", fillcolor="#fde8c8"];
-  hub [label="Docker Hub\nbelgacemmenad/pokemon-*:1.0.1", shape=cylinder, fillcolor="#d6e9ff"];
+  hub [label="Docker Hub\nbelgacemmenad/pokemon-*:1.0.4", shape=cylinder, fillcolor="#d6e9ff"];
   mk  [label="minikube", shape=ellipse, fillcolor="#ffffff"];
   gke [label="GKE (Terraform)", shape=ellipse, fillcolor="#ffffff"];
 

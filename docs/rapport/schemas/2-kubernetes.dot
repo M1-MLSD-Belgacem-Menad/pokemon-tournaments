@@ -17,9 +17,9 @@ digraph k8s {
 
     gw  [label="Ingress gateway (pokemon.local, TLS Secret pokemon-tls)\n/api/auth → user-service   /api → tournament-service   / → frontend\n\nIngress gateway-auth : Exact /api/auth/login et /login, limit-rpm 20", shape=note, fillcolor="#fff3d6"];
 
-    fe  [label="Deployment frontend, 2 réplicas\nService ClusterIP :8000", fillcolor="#d6e9ff"];
-    us  [label="Deployment user-service, 2 réplicas\nService ClusterIP :8000", fillcolor="#d6e9ff"];
-    ts  [label="Deployment tournament-service, 2 réplicas\nService ClusterIP :8000 (REST) et :50051 (gRPC)", fillcolor="#d6e9ff"];
+    fe  [label="Deployment frontend, 2 à 4 réplicas (HPA)\nService ClusterIP :8000", fillcolor="#d6e9ff"];
+    us  [label="Deployment user-service, 2 à 4 réplicas (HPA)\nService ClusterIP :8000", fillcolor="#d6e9ff"];
+    ts  [label="Deployment tournament-service, 2 à 4 réplicas (HPA)\nService ClusterIP :8000 (REST) et :50051 (gRPC)", fillcolor="#d6e9ff"];
     sc  [label="CronJob scraper\n0 6 * * * Europe/Paris\nForbid, backoffLimit 0", fillcolor="#e2f5df"];
     en  [label="CronJob entrainement\n0 7 * * * Europe/Paris\nForbid, backoffLimit 0", fillcolor="#e2f5df"];
 
