@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import plus_de_donnees %}
 {% block title %}Face-à-face{% endblock %}
 {% macro team(side, chosen, label) %}
 <fieldset class="panel">
@@ -28,7 +29,7 @@
 </form>
 
 {% if no_model %}
-<p class="panel">Le modèle de ce format n'est pas encore entraîné (assez de matchs nécessaires, entraînement chaque jour à 7 h).</p>
+<div class="panel">{{ plus_de_donnees("Le modèle de ce format n'est pas encore entraîné : il faut au moins 3 tournois et 200 matchs du format (entraînement chaque jour à 7 h).") }}</div>
 {% elif prediction %}{% set pct = (prediction.probability * 100) | round(1) %}{% set m = prediction.model %}
 {% if not m.teams_help %}<p class="error" role="status">À niveau de joueur égal, la composition des équipes n'a pas d'effet mesurable sur les tournois les plus récents : le chiffre ci-dessous est indicatif.</p>{% endif %}
 <section class="panel proba">

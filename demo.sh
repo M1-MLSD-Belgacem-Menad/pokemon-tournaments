@@ -2,6 +2,7 @@
 # Lance l'application en une commande, avec les images Docker Hub de la version de k8s/kustomization.yaml.
 # Usage : ./demo.sh compose    -> Docker Compose, puis http://localhost:8080
 #         ./demo.sh minikube   -> cluster minikube « pokemon-demo », smoke test, puis https://pokemon.local
+#         ./demo.sh plus [N]   -> importe les N derniers tournois (50 par défaut) dans ce qui tourne, puis réentraîne
 #         ./demo.sh stop       -> arrête et supprime ce que le script a lancé (le .env est gardé)
 # Linux, macOS, ou Windows depuis Git Bash (bash demo.sh compose). Prérequis : Docker, openssl ;
 # pour minikube : minikube, kubectl et curl.
@@ -37,13 +38,13 @@ INTERNAL_TOKEN=$(openssl rand -hex 32)
 EOF
 }
 
-compose() {
-  besoin docker openssl
-  creer_env
-  # Images publiées plutôt que construites : plus rapide, et ce sont celles du cluster.
-  images=$(mktemp)   # global : le trap s'exécute après la fonction
-  trap 'rm -f "$images"' EXIT
-  cat > "$images" <<EOF
+# Commande Compose avec les images publiées plutôt que construites : plus rapide, et ce sont celles du cluster.
+images=""   # global : le trap s'exécute après la fonction
+dc() {
+  if [ -z "$images" ]; then
+    images=$(mktemp)
+    trap 'rm -f "$images"' EXIT
+    cat > "$images" <<EOF
 services:
   tournament-service: { image: $HUB/pokemon-tournament:$VERSION, pull_policy: always }
   user-service: { image: $HUB/pokemon-user:$VERSION, pull_policy: always }
@@ -51,25 +52,34 @@ services:
   scraper: { image: $HUB/pokemon-scraper:$VERSION, pull_policy: always }
   entrainement: { image: $HUB/pokemon-tournament:$VERSION, pull_policy: always }
 EOF
-  local dc=(docker compose -p "$PROJET" -f docker-compose.yml -f "$images")
+  fi
+  docker compose -p "$PROJET" -f docker-compose.yml -f "$images" "$@"
+}
+
+compose() {
+  besoin docker openssl
+  creer_env
   echo "== Démarrage (images $VERSION)"
-  "${dc[@]}" up -d --wait
+  dc up -d --wait
   echo "== Import des tournois (scraper)"
-  "${dc[@]}" run --rm scraper
+  dc run --rm scraper
   echo "== Entraînement du modèle de matchup"
-  "${dc[@]}" run --rm entrainement
+  dc run --rm entrainement
   echo
-  echo "Prêt : http://localhost:8080   (arrêt : ./demo.sh stop)"
+  echo "Prêt : http://localhost:8080   (plus de tournois : ./demo.sh plus ; arrêt : ./demo.sh stop)"
 }
 
 # Lance un Job à partir d'un CronJob, attend sa fin (réussite ou échec) et affiche la fin de ses logs.
+# job <cronjob> [VAR=valeur...] : variables d'environnement changées pour ce Job seulement.
 job() {
-  local j="job/$1-manuel"
+  local cj=$1 j="job/$1-manuel"
+  shift
   kubectl -n pokemon delete "$j" --ignore-not-found
-  kubectl -n pokemon create job --from="cronjob/$1" "$1-manuel"
+  kubectl -n pokemon create job --from="cronjob/$cj" "$cj-manuel" --dry-run=client -o yaml \
+    | if [ $# -gt 0 ]; then kubectl set env --local -f - -o yaml "$@"; else cat; fi | kubectl apply -f -
   until [ -n "$(kubectl -n pokemon get "$j" -o jsonpath='{.status.succeeded}{.status.failed}')" ]; do sleep 5; done
   kubectl -n pokemon logs "$j" | tail -3
-  [ "$(kubectl -n pokemon get "$j" -o jsonpath='{.status.succeeded}')" = 1 ] || { echo "$1 a échoué" >&2; exit 1; }
+  [ "$(kubectl -n pokemon get "$j" -o jsonpath='{.status.succeeded}')" = 1 ] || { echo "$cj a échoué" >&2; exit 1; }
 }
 
 minikube_() {
@@ -108,7 +118,31 @@ minikube_() {
     echo "     (macOS : /etc/hosts ; Windows : C:\\Windows\\System32\\drivers\\etc\\hosts, en administrateur)"
     echo "  2. lancer « minikube -p $PROFIL tunnel » dans un autre terminal et le laisser ouvert"
   fi
-  echo "Arrêt : ./demo.sh stop"
+  echo "Plus de tournois : ./demo.sh plus ; arrêt : ./demo.sh stop"
+}
+
+# Importe davantage de tournois dans la pile lancée par ce script (Compose ou minikube), puis réentraîne :
+# il en faut assez pour le modèle de matchs et les archétypes. Les tournois déjà en base sont ignorés.
+plus() {
+  local n=${1:-50}
+  case "$n" in ''|*[!0-9]*) echo "Nombre de tournois attendu, par exemple : ./demo.sh plus 50" >&2; exit 1 ;; esac
+  besoin docker
+  if [ -n "$(docker compose -p "$PROJET" ps -q 2>/dev/null)" ]; then
+    echo "== Import des $n derniers tournois (Compose)"
+    SCRAPE_LIMIT=$n dc run --rm scraper
+    echo "== Entraînement du modèle de matchup"
+    dc run --rm entrainement
+  elif command -v minikube >/dev/null && minikube -p "$PROFIL" status >/dev/null 2>&1; then
+    kubectl config use-context "$PROFIL" >/dev/null
+    echo "== Import des $n derniers tournois (minikube)"
+    job scraper "SCRAPE_LIMIT=$n"
+    job entrainement
+  else
+    echo "Rien de lancé par ce script : d'abord ./demo.sh compose ou ./demo.sh minikube." >&2
+    echo "(Compose lancé à la main : SCRAPE_LIMIT=$n docker compose run --rm scraper, puis docker compose run --rm entrainement)" >&2
+    exit 1
+  fi
+  echo "Fait : recharger la page."
 }
 
 stop() {
@@ -119,6 +153,7 @@ stop() {
 case "${1:-}" in
   compose) compose ;;
   minikube) minikube_ ;;
+  plus) plus "${2:-}" ;;
   stop) stop ;;
-  *) sed -n '3,7p' "$0"; exit 1 ;;
+  *) sed -n '3,8p' "$0"; exit 1 ;;
 esac

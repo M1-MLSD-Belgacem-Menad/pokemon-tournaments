@@ -84,7 +84,7 @@ services:
       TOURNAMENT_API_URL: http://tournament-service:8000
       TOURNAMENT_GRPC_TARGET: tournament-service:50051
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?à définir dans .env}
-      SCRAPE_LIMIT: ${SCRAPE_LIMIT:-5}
+      SCRAPE_LIMIT: ${SCRAPE_LIMIT:-20}  # 20 derniers tournois VGC ; autre valeur : SCRAPE_LIMIT=… dans .env
     depends_on:
       tournament-service:
         condition: service_healthy
