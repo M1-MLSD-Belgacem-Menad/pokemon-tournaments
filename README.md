@@ -44,6 +44,20 @@ Liens : [Release v1.0.2](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tourn
 
 Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Un second CronJob, `entrainement` (même image que le `tournament-service`), recalcule chaque jour le modèle de matchs et les archétypes. Détails dans [02-architecture.md](docs/02-architecture.md).
 
+## Démarrage rapide (une commande)
+
+Pour essayer l'application sans lire la suite : il suffit de Git, de Docker (Docker Desktop sous Windows et macOS) et d'`openssl` (déjà présent sous macOS, dans Git Bash et dans la plupart des distributions Linux). Le script `demo.sh` crée `.env` avec des valeurs aléatoires, tire les images Docker Hub de la version fixée dans `k8s/kustomization.yaml` (`amd64` et `arm64`), démarre l'application, importe les derniers tournois puis entraîne le modèle de matchup.
+
+```bash
+git clone https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments.git
+cd pokemon-tournaments
+./demo.sh compose     # Docker Compose, puis http://localhost:8080
+./demo.sh minikube    # variante Kubernetes (minikube, kubectl et curl en plus) : smoke test, puis https://pokemon.local
+./demo.sh stop        # arrête et supprime ce que le script a lancé (le .env est gardé)
+```
+
+Sous Windows, lancer le script depuis Git Bash (installé avec Git) : `bash demo.sh compose`. Avec Compose, l'application occupe environ 600 Mo de mémoire ; la variante minikube crée un cluster de 4 Go (donner 6 Go à Docker Desktop sur une machine à 8 Go). Le script utilise ses propres noms (projet Compose et cluster minikube `pokemon-demo`) : une pile lancée à la main ou un cluster minikube existant ne sont pas touchés. Les sections suivantes détaillent les mêmes étapes à la main.
+
 ## Prérequis
 
 - Git
