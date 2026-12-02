@@ -8,8 +8,8 @@ L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur)
 |---|---|
 | Membres | Menad Acheraiou, Belgacem Smaali (Master 1 MLSD, Programmation distribuée) |
 | Dépôt GitHub | https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments |
-| Version rendue | [`v1.0.2`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.2) : la v1.0.1, vérifiée sur Compose, minikube et GKE, plus des retouches d'affichage (décimales à la française, textes) |
-| Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.2` |
+| Version rendue | [`v1.0.3`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.3) : la v1.0.2 (vérifiée sur Compose, minikube et GKE), plus l'autoscaling horizontal des trois services sans état et le script `demo.sh` qui lance l'application en une commande |
+| Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.3` |
 | Documentation | [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md), [architecture](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/02-architecture.md), [apprentissage](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/07-apprentissage.md) |
 
 Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur preuve dans le tableau de la section 11.
@@ -50,12 +50,13 @@ Le modèle de données est au schéma 4 (section 11). Les migrations SQL numéro
 Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La section `images` de `kustomization.yaml` fixe le compte Docker Hub et la version ; un `configMapGenerator` fabrique la ConfigMap `mysql-initdb` (script de création de `user_db`).
 
 - **Ingress** `networking.k8s.io/v1`, servi par le contrôleur ingress-nginx qui joue le rôle d'API gateway : routage L7 par préfixe (`/api/auth` vers le `user-service`, `/api` vers le `tournament-service`, `/` vers le frontend), terminaison TLS avec le Secret `pokemon-tls`, redirection du HTTP vers le HTTPS (308). `/internal/` n'a aucune règle : la requête tombe sur le frontend, qui répond 404. Un second Ingress, `gateway-auth`, limite `/api/auth/login` et `/login` (`pathType: Exact`) à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 (`limit-rpm`, `limit-burst-multiplier` à 1).
-- **Deployments** : 2 réplicas pour `frontend`, `user-service` et `tournament-service` ; Services de type ClusterIP (8000, plus 50051 pour le gRPC). Le `tournament-service` et le `user-service` attendent MySQL dans un initContainer `wait-mysql`.
+- **Deployments** : `frontend`, `user-service` et `tournament-service`, de 2 à 4 réplicas selon la charge (voir l'autoscaling ci-dessous) ; Services de type ClusterIP (8000, plus 50051 pour le gRPC). Le `tournament-service` et le `user-service` attendent MySQL dans un initContainer `wait-mysql`.
 - **Sondes** du `tournament-service` et du `user-service` : `startupProbe` (laisse le temps aux migrations), `readinessProbe` sur `/ready` (fait un `SELECT 1` sur la base) et `livenessProbe` sur `/health` (sans accès à la base). Le frontend, sans base, n'a que `/health`.
 - **MySQL** : un Deployment à 1 réplique en stratégie `Recreate` (le volume `ReadWriteOnce` ne se monte qu'une fois), avec le PVC `mysql-data` de 1 Gi.
 - **Secrets** : `app-secrets` (mots de passe, `JWT_SECRET`, `INTERNAL_TOKEN`) est créé à la main depuis `.env`, jamais dans le dépôt, et lu par `secretKeyRef`. `pokemon-tls` contient le certificat auto-signé.
 - **CronJobs** `scraper` (0 6 * * *) et `entrainement` (0 7 * * *) : `timeZone: Europe/Paris`, `concurrencyPolicy: Forbid`, `backoffLimit: 0`.
 - **Ressources** : requêtes et limites de CPU et de mémoire sur chaque conteneur, calées sur des mesures faites sur minikube (commentaires des manifestes). Le scraper n'est pas un pod permanent : il n'occupe de la mémoire que pendant son exécution.
+- **Autoscaling** (`k8s/hpa.yaml`) : un HorizontalPodAutoscaler `autoscaling/v2` par service sans état fait varier le nombre de pods de 2 à 4, avec une cible de 70 % des requests CPU (moyenne des pods), lue par metrics-server (addon de minikube, déjà présent sur GKE). Les Deployments n'ont pas de champ `replicas` : sinon chaque `kubectl apply` ramènerait le nombre de pods à cette valeur en pleine charge. Testé sur minikube le 2 décembre : sous 4 minutes de charge, le `tournament-service` est monté à 4 pods (277 % des requests CPU) et le frontend à 3, puis tout est redescendu à 2 pods 5 à 9 minutes après la fin de la charge (fenêtre de stabilisation par défaut de 5 minutes). MySQL n'est pas concerné : une base à une seule réplique ne se duplique pas en ajoutant des pods.
 
 ![Pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)](minikube-ressources.png)
 
@@ -79,7 +80,7 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 
 ![Jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
 
-Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 sur 27 sur minikube avec les images 1.0.1) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé.
+Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (27 sur 27 sur minikube avec les images 1.0.1 ; 30 sur 30 le 2 décembre, avec les trois vérifications des HPA) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé.
 
 ![Smoke test sur minikube : 27 vérifications](minikube-smoke-test.png)
 
@@ -158,7 +159,7 @@ Pages vues dans le thème sombre (le thème suit celui du système, un bouton pe
 - **Front-end** : FastAPI et Jinja2, sans framework JavaScript : le site n'a besoin que de pages rendues côté serveur, un framework ajouterait une chaîne de build pour peu de gain.
 - **Appels internes synchrones, sans broker** : si le `tournament-service` est lent, le frontend attend (timeout de 10 s). Un CronJob suffit pour un traitement quotidien.
 - **MySQL est un point de défaillance unique** : une seule réplique, un seul volume. Une vraie mise en production demanderait de la réplication.
-- **Pas d'autoscaling** : le nombre de réplicas est fixe (2). **Observabilité minimale** : les sondes et `kubectl logs`, sans métriques ni traces.
+- **Autoscaling sur le CPU seulement**, entre 2 et 4 pods ; la CI (cluster kind sans metrics-server) vérifie que les HPA existent, pas la montée en charge, testée à la main sur minikube. **Observabilité minimale** : les sondes et `kubectl logs`, sans métriques ni traces.
 - **Secrets** : stockés en base64 dans Kubernetes, sans chiffrement par un KMS. **gRPC non chiffré** : le trafic interne est en clair, protégé par la NetworkPolicy et le jeton interne (pas de mTLS, voir la section 2). **JWT** non révocables avant 24 h.
 - **ingress-nginx** : le projet a arrêté sa maintenance en 2026, alors que c'est le seul composant exposé ; une implémentation de Gateway API serait la suite logique.
 - **Images externes** : sprites (dépôt GitHub de PokéAPI) et drapeaux (flagcdn.com) sont chargés par le navigateur ; une URL de sprite qui ne vient pas de PokéAPI est refusée.

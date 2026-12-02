@@ -1,6 +1,6 @@
 # Architecture
 
-> Ce document décrit l'architecture retenue et livrée (version v1.0.2). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
+> Ce document décrit l'architecture retenue et livrée (version v1.0.3). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
 
 ## 1. Vue d'ensemble
 
@@ -215,6 +215,7 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 - `frontend/` : `deployment.yaml`, `service.yaml`
 - `scraper/` : `cronjob.yaml`
 - `ingress.yaml` : gateway et `gateway-auth` (T-06)
+- `hpa.yaml` : HorizontalPodAutoscaler du frontend, du `tournament-service` et du `user-service` (2 à 4 pods, 70 % CPU)
 - `smoke-test.sh` : vérifications sur le cluster visé
 - Secrets `app-secrets` et `pokemon-tls` : créés à la main, jamais dans le dépôt.
 
