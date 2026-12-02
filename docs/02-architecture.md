@@ -215,7 +215,7 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 - `frontend/` : `deployment.yaml`, `service.yaml`
 - `scraper/` : `cronjob.yaml`
 - `ingress.yaml` : gateway et `gateway-auth` (T-06)
-- `hpa.yaml` : HorizontalPodAutoscaler du frontend, du `tournament-service` et du `user-service` (2 à 4 pods, 70 % CPU)
+- `hpa.yaml` : HorizontalPodAutoscaler du frontend, du `tournament-service` et du `user-service` (2 à 4 pods, 70 % CPU), lus par metrics-server (addon minikube activé par `demo.sh`, déjà présent sur GKE)
 - `smoke-test.sh` : vérifications sur le cluster visé
 - Secrets `app-secrets` et `pokemon-tls` : créés à la main, jamais dans le dépôt.
 
