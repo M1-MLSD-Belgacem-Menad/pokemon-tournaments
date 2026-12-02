@@ -8,8 +8,8 @@ L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur)
 |---|---|
 | Membres | Menad Acheraiou, Belgacem Smaali (Master 1 MLSD, Programmation distribuée) |
 | Dépôt GitHub | https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments |
-| Version rendue | [`v1.0.3`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.3) : la v1.0.2 (vérifiée sur Compose, minikube et GKE), plus l'autoscaling horizontal des trois services sans état et le script `demo.sh` qui lance l'application en une commande |
-| Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.3` |
+| Version rendue | [`v1.0.4`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.4) : la v1.0.2 (vérifiée sur Compose, minikube et GKE), plus l'autoscaling horizontal des trois services sans état, le script `demo.sh` qui lance l'application en une commande et un message qui propose de charger plus de tournois quand les données manquent |
+| Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.0.4` |
 | Documentation | [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md), [architecture](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/02-architecture.md), [apprentissage](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/07-apprentissage.md) |
 
 Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur preuve dans le tableau de la section 11.
@@ -115,11 +115,11 @@ Le 18 novembre, la version 0.8.0 a été déployée (smoke test 19/19 à l'époq
 
 ## 7. Lancer l'application et ce qu'on doit voir
 
-Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle, avec les images Docker Hub (section « Démarrage rapide » du README). Étape par étape :
+Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle, avec les images Docker Hub (section « Démarrage rapide » du README). Il importe les 20 derniers tournois VGC ; `./demo.sh plus` en ajoute (les 50 derniers par défaut) et réentraîne le modèle. Étape par étape :
 
 1. **Configuration** : copier `.env.example` en `.env` et le remplir. Les mots de passe ne contiennent que des lettres et des chiffres ; `JWT_SECRET` et `INTERNAL_TOKEN` (deux valeurs différentes) font au moins 32 caractères, sinon le `tournament-service` refuse de démarrer.
-2. **Docker Compose** : `docker compose up --build`, puis http://localhost:8080. Les pages sont vides tant que rien n'est importé : lancer `docker compose run --rm --build scraper`.
-3. **Entraînement** : pour la page Face-à-face et les archétypes, lancer ensuite `docker compose run --rm --build entrainement`. Avec peu de tournois, la page Face-à-face dit que le modèle n'est pas encore entraîné ou affiche un avertissement, et les winrates portent le badge « peu de données » (moins de 30 matchs).
+2. **Docker Compose** : `docker compose up --build`, puis http://localhost:8080. Les pages sont vides tant que rien n'est importé : lancer `docker compose run --rm --build scraper` (20 derniers tournois, `SCRAPE_LIMIT` dans `.env` pour en changer le nombre).
+3. **Entraînement** : pour la page Face-à-face et les archétypes, lancer ensuite `docker compose run --rm --build entrainement`. Le modèle demande au moins 3 tournois et 200 matchs du format, les archétypes au moins 500 équipes. En dessous, le Face-à-face et le créateur d'équipe le disent et proposent `./demo.sh plus` ; les winrates portent le badge « peu de données » sous 30 matchs.
 4. **minikube** : `minikube start --cni=calico`, addon `ingress`, Secrets créés depuis `.env`, certificat auto-signé, `kubectl apply -k k8s/`. Ajouter `127.0.0.1 pokemon.local` au fichier hosts et lancer `minikube tunnel` (pilote Docker), puis https://pokemon.local (accepter le certificat). Le scraper se lance à la main par `kubectl -n pokemon create job --from=cronjob/scraper scraper-manuel` ; `entrainement` de la même façon.
 5. **Vérification** : `bash k8s/smoke-test.sh`, qui n'a besoin ni du fichier hosts ni du tunnel.
 6. **GKE** : `terraform apply` dans `infra/gke`, ingress-nginx, puis les mêmes commandes que minikube.

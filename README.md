@@ -4,9 +4,9 @@ Application web autour des résultats de tournois Pokémon : recensement des tou
 
 Binôme : Menad Acheraiou et Belgacem Smaali (Master 1 MLSD).
 
-Liens : [Release v1.0.3](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.3) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
+Liens : [Release v1.0.4](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.4) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
 
-> **Statut** : version rendue `v1.0.3` (v1.0.2, plus l'autoscaling horizontal des trois services sans état et le script `demo.sh`). Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur la v1.0.1 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, HorizontalPodAutoscaler, CronJobs `scraper` et `entrainement`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
+> **Statut** : version rendue `v1.0.4` (v1.0.2, plus l'autoscaling horizontal des trois services sans état, le script `demo.sh` et un message qui propose de charger plus de tournois quand les données manquent). Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur la v1.0.1 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, HorizontalPodAutoscaler, CronJobs `scraper` et `entrainement`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
 
 ## Documentation
 
@@ -312,7 +312,7 @@ Sous macOS ou Linux, mêmes commandes avec `cd infra/gke` et `cd ../..`.
 Au push d'un tag `v*`, si le lint, les tests et le déploiement de vérification passent, la CI construit les images et les publie sur Docker Hub avec la version du tag (`v0.1.0` donne `pokemon-tournament:0.1.0`). Chaque image existe en `amd64` (PC, GKE) et en `arm64` (Mac Apple Silicon) : Docker et Kubernetes tirent automatiquement la variante du processeur. Il faut une fois les secrets GitHub `DOCKERHUB_USERNAME` (le compte Docker Hub en minuscules, le même que dans `k8s/kustomization.yaml`) et `DOCKERHUB_TOKEN` (*Settings > Secrets and variables > Actions*).
 
 ```bash
-git tag v<version>        # par exemple v1.0.3, la version de k8s/kustomization.yaml
+git tag v<version>        # par exemple v1.0.4, la version de k8s/kustomization.yaml
 git push origin v<version>
 ```
 
@@ -325,7 +325,7 @@ Les pages du frontend (menu en haut) :
 3. **Face-à-face** (`/versus`) : probabilité de victoire d'une équipe contre une autre à niveau de joueur égal, d'après le modèle entraîné par `entrainement`. Tant qu'aucun entraînement n'a eu lieu, la page l'indique.
 4. **Inscription** et **Connexion** (`/register`, `/login`), puis **Saisir un tournoi** (`/tournaments/new`) : « vainqueur seul » ou « top 16 », avec joueurs et Pokémon ; le format et les Pokémon doivent déjà être connus de la base.
 
-Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs et les archétypes demandent assez de matchs : lancer `entrainement` après le scraper (commandes plus haut). Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche un avertissement.
+Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs (3 tournois et 200 matchs du format au moins) et les archétypes (500 équipes au moins) demandent assez de données : lancer `entrainement` après le scraper (commandes plus haut), et `./demo.sh plus` pour importer davantage de tournois. Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche un avertissement.
 
 ## Tests
 
