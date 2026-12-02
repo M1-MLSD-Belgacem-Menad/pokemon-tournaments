@@ -1,6 +1,6 @@
 # Architecture
 
-> Ce document décrit l'architecture retenue et livrée (version v1.0.3). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
+> Ce document décrit l'architecture retenue et livrée (version v1.0.4). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
 
 ## 1. Vue d'ensemble
 
