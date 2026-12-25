@@ -19,9 +19,23 @@ services:
       timeout: 5s
       retries: 20
 
+  # Liste d'événements entre le tournament-service et l'entraîneur (docs/08-evenements.md).
+  # Pas de port publié : seuls les conteneurs de la pile y accèdent.
+  redis:
+    image: redis:8.12-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   tournament-service:
     build: services/tournament-service
     environment:
+      REDIS_HOST: redis
       DB_HOST: mysql
       DB_USER: ${TOURNAMENT_DB_USER}
       DB_PASSWORD: ${TOURNAMENT_DB_PASSWORD}
@@ -30,6 +44,8 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?à définir dans .env}
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "127.0.0.1:8001:8000"  # le poste seulement : pas d'accès depuis le réseau
@@ -89,13 +105,14 @@ services:
       tournament-service:
         condition: service_healthy
 
-  # Réentraînement du modèle de matchup : `docker compose run --rm entrainement` (profil, comme le scraper).
-  # Même image que l'API, autre commande ; sur Kubernetes, c'est le CronJob `entrainement`.
-  entrainement:
+  # Entraîneur : réentraîne le modèle de matchup à chaque lot de tournois importés (événements Redis).
+  # Même image que l'API, autre commande. Suivi : `docker compose logs -f entraineur`.
+  # Réentraînement à la main : `docker compose exec redis redis-cli LPUSH evenements manuel`.
+  entraineur:
     build: services/tournament-service
-    profiles: [entrainement]
-    command: [".venv/bin/python", "-m", "app.train"]
+    command: [".venv/bin/python", "-m", "app.entraineur"]
     environment:
+      REDIS_HOST: redis
       DB_HOST: mysql
       DB_USER: ${TOURNAMENT_DB_USER}
       DB_PASSWORD: ${TOURNAMENT_DB_PASSWORD}
@@ -104,6 +121,8 @@ services:
       # Les migrations sont faites au démarrage du tournament-service.
       tournament-service:
         condition: service_healthy
+    restart: unless-stopped  # erreur MySQL pendant un entraînement : relancé, le lot est repris
 
 volumes:
   mysql-data:
+  redis-data:

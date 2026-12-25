@@ -49,6 +49,7 @@ def handle(r: redis.Redis, calme: int = CALME) -> int:
     # Erreur MySQL pendant train.run() : le processus s'arrête, Kubernetes le relance et le lot,
     # resté dans `evenements:en-cours`, est repris.
     r.delete(events.PROCESSING)
+    print("entraînement terminé", flush=True)  # attendu par demo.sh
     return len(batch)
 
 

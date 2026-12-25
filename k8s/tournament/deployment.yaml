@@ -53,6 +53,9 @@ spec:
             requests: { cpu: 100m, memory: 96Mi }
             limits: { cpu: 1, memory: 256Mi }
           env:
+            # Liste d'événements : un TournoiImporte par nouveau tournoi (l'import réussit même sans Redis).
+            - name: REDIS_HOST
+              value: redis
             - name: DB_HOST
               value: mysql
             - name: DB_NAME

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Vérifie un déploiement de k8s/ sur le cluster visé par kubectl (minikube, kind en CI, GKE) :
 # pods prêts, gateway en HTTPS, /internal/ fermé, limite de débit de la connexion, NetworkPolicy,
-# droits des comptes de service, Pod Security, HorizontalPodAutoscaler (existence).
+# droits des comptes de service, Pod Security, HorizontalPodAutoscaler (existence), événements Redis.
 # Prérequis : kubectl apply -k k8s/ fait, ingress-nginx installé. Pas besoin de /etc/hosts ni de tunnel.
 # Usage : k8s/smoke-test.sh
 set -euo pipefail
@@ -99,12 +99,16 @@ check "frontend -> tournament-service:50051 (gRPC)" bloqué "$(connect frontend 
 check "frontend -> tournament-service:8000" ouvert "$(connect frontend tournament-service 8000)"
 check "tournament-service -> mysql:3306" ouvert "$(connect tournament-service mysql 3306)"
 check "user-service -> mysql:3306" ouvert "$(connect user-service mysql 3306)"
+check "frontend -> redis:6379" bloqué "$(connect frontend redis 6379)"
+check "tournament-service -> redis:6379" ouvert "$(connect tournament-service redis 6379)"
+check "entraineur -> redis:6379" ouvert "$(connect entraineur redis 6379)"
+check "entraineur -> mysql:3306" ouvert "$(connect entraineur mysql 3306)"
 
 echo "Droits et utilisateurs"
 can_i() { # can_i <compte> <verbe> <ressource> : yes ou no
   kubectl auth can-i --as="system:serviceaccount:$NS:$1" "$2" "$3" -n "$NS" || true
 }
-for sa in frontend tournament-service user-service scraper; do
+for sa in frontend tournament-service user-service scraper redis; do
   check "compte $sa : lire les secrets" no "$(can_i "$sa" get secrets)"
 done
 # lecteur : lecture seule des pods et de leurs logs, rien d'autre (moindre privilège).
@@ -112,14 +116,27 @@ check "compte lecteur : lister les pods" yes "$(can_i lecteur list pods)"
 check "compte lecteur : lire les logs" yes "$(can_i lecteur get pods/log)"
 check "compte lecteur : supprimer des pods" no "$(can_i lecteur delete pods)"
 check "compte lecteur : lire les secrets" no "$(can_i lecteur get secrets)"
-for d in frontend tournament-service user-service; do
+for d in frontend tournament-service user-service entraineur; do
   check "$d tourne en nobody" 65534 "$(kubectl -n "$NS" exec "deploy/$d" -c "$d" -- id -u)"
 done
 check "mysql tourne sous l'utilisateur mysql" 999 "$(kubectl -n "$NS" exec deploy/mysql -c mysql -- id -u)"
+check "redis tourne sous l'utilisateur redis" 999 "$(kubectl -n "$NS" exec deploy/redis -c redis -- id -u)"
 # Pod Security « restricted » : un pod sans securityContext (root possible) est refusé par l'API.
 psa=$(kubectl -n "$NS" run psa-test --image=busybox --restart=Never --dry-run=server -- true 2>&1 || true)
 check "pod non conforme refusé par Pod Security" refusé \
   "$(grep -q 'violates PodSecurity' <<<"$psa" && echo refusé || echo accepté)"
+
+echo "Événements Redis"
+# Événement écrit à la main avec redis-cli : l'entraîneur doit le prendre et réentraîner
+# (30 s sans autre événement, puis l'entraînement : 2 min au plus).
+marque="smoke-test-$(date +%s)"
+kubectl -n "$NS" exec deploy/redis -c redis -- redis-cli LPUSH evenements "$marque" >/dev/null
+recu=non
+for _ in $(seq 24); do
+  if kubectl -n "$NS" logs deploy/entraineur | grep -q "dernier : $marque"; then recu=oui; break; fi
+  sleep 5
+done
+check "événement redis-cli reçu par l'entraîneur" oui "$recu"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures vérification(s) en échec"
