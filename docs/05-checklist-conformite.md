@@ -40,10 +40,10 @@
 ## Livrables (P26, EVM, EVC, PROG, TPS)
 
 - [x] L-01 Dépôt GitHub accessible au correcteur (dépôt public, vérifié le 1er déc. par l'API GitHub)
-- [x] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, version rendue `v1.1.0`)
+- [x] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, version rendue `v1.1.1`)
 - [ ] L-03 Captures individuelles des labs Google de la colonne MLSD (profil Skills Boost) pour chaque membre du binôme **[à faire par chaque membre]**
 - [ ] L-04 Rapports additionnels sur les deux derniers labs Google
-- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.1.0]**
+- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.1.1]**
 - [ ] L-06 Envoyé par mail à l'adresse de P26
 - [ ] L-07, L-08 Liens GitHub et Docker Hub renseignés dans le fichier de suivi « TPs / Evaluation projet »
 - [ ] D-02 Envoyé avant le **3 janvier 2027** (Master MLSD ; le 27 décembre 2026 dans le premier sujet)
@@ -57,4 +57,4 @@
 - [x] CI verte sur le dernier commit de `main` (tag `v1.1.0` vert le 25 déc. ; à revérifier après chaque fusion)
 - [x] Tags `v1.0.0`, `v1.0.1` (correctif du scraper) puis `v1.0.2` (retouches d'affichage), `v1.0.3` (autoscaling, `demo.sh`), `v1.0.4` (20 tournois avec Compose, `demo.sh plus`, message quand les données manquent) et `v1.1.0` (Redis et entraîneur), avec leurs GitHub Releases correspondantes ; `newTag` à jour dans `k8s/kustomization.yaml`
 - [x] Aucun secret dans l'historique Git (`git log -p | grep -i password` ne renvoie rien de réel) (14 oct.)
-- [x] README à jour avec la version rendue v1.1.0 ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face, minikube, Docker Hub)
+- [x] README à jour avec la version rendue v1.1.1 ; captures du rapport refaites le 1er déc. (liste, tournoi, fiche, saisie, créateur, Face-à-face, minikube, Docker Hub)
