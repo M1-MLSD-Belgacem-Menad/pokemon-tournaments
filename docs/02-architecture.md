@@ -30,7 +30,7 @@ Source Graphviz : [`rapport/schemas/1-architecture.dot`](rapport/schemas/1-archi
 - **Événements Redis pour l'entraînement (palier 15, ajouté en 1.1.0).** Le scraping reste un CronJob. Après chaque nouveau tournoi, le `tournament-service` publie `TournoiImporte` dans une liste Redis ; l'`entraineur` la consomme et réentraîne une fois par lot. Une liste Redis suffit pour un seul consommateur, sans Kafka ni RabbitMQ. Détails : [08-evenements.md](08-evenements.md).
 - **gRPC pour l'import** (bonus T-02, étape 12) : le scraper envoie chaque tournoi au `tournament-service` par l'appel gRPC `TournamentImporter.Import` (port 50051, interne au cluster). Le contrat typé est `services/tournament-service/app/tournament.proto`, copié à l'identique dans `services/scraper/` (un test le vérifie). Les classes Python sont générées au démarrage par `grpc.protos_and_services`, sans fichier généré à maintenir. La validation (Pydantic) et la transaction sont les mêmes que pour la route REST `/internal/import`, gardée pour les essais via Swagger. L'enrichissement PokéAPI reste en REST. Les routes REST `/internal/*` exigent l'en-tête `X-Internal-Token` (variable `INTERNAL_TOKEN`, Secret `app-secrets`) ; l'appel gRPC `Import` exige le même jeton dans la métadonnée `x-internal-token` (`UNAUTHENTICATED` sinon). La NetworkPolicy limite en plus le port 50051 au scraper, mais elle n'est appliquée qu'avec Calico (ou un autre réseau qui la gère) : le jeton protège même sans.
 
-## 2. API REST (première version)
+## 2. API REST
 
 Préfixes routés par la gateway. Les routes en écriture exigent un jeton.
 
@@ -236,7 +236,7 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 
 ### Cloud (palier 20/20, bonus)
 
-**[Reco]** GKE, cohérent avec les labs Google (LABS) ; création du cluster par Terraform (vu en cours). À ne lancer qu'après un déploiement minikube stable.
+**[Reco]** GKE, cohérent avec les labs Google (LABS) ; création du cluster par Terraform (vu en cours). Lancé une fois le déploiement minikube stable.
 
 Fait à l'étape 12 : `infra/gke/` (Terraform, fournisseur `hashicorp/google`) crée un cluster **zonal** `pokemon` de trois nœuds `e2-medium` en `europe-west1-b`, avec **Dataplane V2** pour appliquer les NetworkPolicy. Les manifestes `k8s/` sont les mêmes que sur minikube ; ingress-nginx est installé depuis son manifeste « cloud » (version figée), qui expose la gateway par un Service `LoadBalancer`. L'état Terraform reste local (projet d'un seul utilisateur, cluster détruit après les captures). Dernière version testée sur GKE : la 1.0.1 (1er décembre) ; l'autoscaling, Redis et l'entraîneur, ajoutés ensuite, sont vérifiés sur minikube et sur kind.
 

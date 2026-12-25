@@ -2,6 +2,8 @@
 
 > Le dossier fourni n'impose aucune convention de dépôt, de commit ou de test (cahier, point 16). Il insiste seulement sur GitHub comme outil de versioning **et de gestion de projet** (T-16, V-02) et sur le contrôle continu via GitHub (V-03). Tout ce guide est donc **[Reco]** : il vise à rendre ce travail visible pour le correcteur.
 
+> **En pratique** (25 décembre 2026), trois recommandations n'ont pas été suivies à la lettre : les paliers sont suivis par des issues (n° 15 à 20) au lieu de milestones, les PR sont fusionnées par commit de fusion et non en squash, et beaucoup de messages de commit sont de simples phrases en français, sans préfixe `feat` ou `fix`.
+
 ## 1. Gestion de projet sur GitHub
 
 - **Issues** : une issue par tâche du [plan](03-plan-de-developpement.md), avec un critère de fin vérifiable (« `GET /api/tournaments` renvoie le top 16 importé », pas « faire l'API »).

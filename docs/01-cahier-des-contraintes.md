@@ -55,6 +55,7 @@ Ce document recense les contraintes du projet telles qu'elles apparaissent dans 
 | T-18 | Autres technologies possibles, « dans la limite de ce qui est raisonnable pour un étudiant de M1 ». | PLAN |
 | T-19 | **Simplicité** : ne pas écrire 100 lignes avec des frameworks très techniques quand 10 suffisent. | PLAN |
 | T-20 | Pas besoin du Pokédex complet : le projet est un POC. | PLAN |
+| T-21 | Un **troisième service** relié par une **liste d'événements** (ajouté dans le sujet mis à jour). | P26 (palier 15/20) |
 
 ### 1.2 Enseignées (attendus implicites du correcteur)
 
@@ -151,14 +152,14 @@ Points relevés à la lecture du dossier. Les décisions prises par Menad le 14 
 | 7 | **Date de début.** | **14 octobre 2026**. |
 | 8 | **Devoir écrit MLSD** (date incohérente). | Hors périmètre de cette documentation. |
 | 9 | **« Format actuel »** non précisé. | **VGC**, combat en double, règlement en vigueur. |
-| 10 | **Sites à scraper** non désignés. | Traité dans un fil dédié. |
+| 10 | **Sites à scraper** non désignés. | API JSON publique de play.limitlesstcg.com (voir [02-architecture.md](02-architecture.md), section 4). |
 | 11 | **Données de matchups** et définition de « combinaison d'équipe ». | Le classement top 16 **et les matchs qui ont qualifié ces joueurs** (leurs rondes) sont collectés. Complété le 14/10 : **tous les joueurs et tous les matchs** sont enregistrés (winrates non biaisés par le seul top 16), seul le top 16 est affiché. La définition de « combinaison » est laissée libre : on retient la plus simple, les **paires de Pokémon** d'une même équipe. |
 | 12 | **Source de l'enrichissement** des Pokémon. | La plus simple : une API publique JSON (PokéAPI) pour types, talents et statistiques ; attaques et objets joués viennent des équipes scrapées. |
 | 13 | **Front-end** : niveau attendu non précisé. | Laissé au choix : pages HTML rendues par FastAPI + Jinja2, avec CSS. |
 | 14 | **« Base in memory »** (T-09). | Explication ci-dessous ; pas de décision requise. |
 | 15 | **Barème chiffré** absent. | Sans importance. |
 | 16 | Aucune consigne de **dépôt, commits, tests, qualité**. | Créer un dépôt GitHub de base avec cette première version, puis le faire évoluer de façon organisée (voir le guide de contribution). |
-| 17 | Pas de **soutenance** ni de format de rapport. | À voir plus tard. |
+| 17 | Pas de **soutenance** ni de format de rapport. | Mini rapport en Markdown (`docs/rapport/rapport.md`), exporté en PDF pour le rendu. |
 | 18 | **Labs Google** propres à la formation. | Colonne **MLSD** de LABS. |
 | 19 | Pas d'autre document de consignes trouvé. | — |
 

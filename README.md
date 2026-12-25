@@ -349,7 +349,7 @@ Sous Windows, les tests gRPC du `tournament-service` échouent si le chemin du d
 
 ## Décisions de cadrage (14 octobre 2026)
 
-Master MLSD, rendu le 3 janvier 2027 (le 27 décembre 2026 dans le premier sujet), début le 14 octobre. Kubernetes intégré. Python partout où le choix est libre. Format VGC en double, règlement en vigueur. Top 16 avec les matchs qui y ont mené ; combinaisons = paires de Pokémon. Enrichissement par API publique (PokéAPI). Frontend FastAPI + Jinja2. Le détail est dans le [cahier des contraintes](docs/01-cahier-des-contraintes.md#7-points-ambigus-contradictoires-ou-manquants).
+Master MLSD, rendu le 3 janvier 2027 (le 27 décembre 2026 dans le premier sujet), début le 14 octobre. Kubernetes intégré. Python partout où le choix est libre. Format VGC en double, règlement en vigueur. Tous les joueurs et tous les matchs sont enregistrés, le top 16 est affiché ; combinaisons = paires de Pokémon. Enrichissement par API publique (PokéAPI). Frontend FastAPI + Jinja2. Le détail est dans le [cahier des contraintes](docs/01-cahier-des-contraintes.md#7-points-ambigus-contradictoires-ou-manquants).
 
 ## Auteurs
 
