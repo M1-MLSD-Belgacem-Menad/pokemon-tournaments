@@ -2,7 +2,7 @@
 
 > Document de cadrage daté du 14 octobre 2026 ; état final : voir le [rapport](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/rapport/rapport.md).
 
-> **Calendrier** : début le **mercredi 14 octobre 2026** (décision), deux mois de travail, fin du développement le **15 décembre**. Rendu Master MLSD le **27 décembre 2026** : il reste 12 jours de marge pour le rapport et les imprévus.
+> **Calendrier** : début le **mercredi 14 octobre 2026** (décision), deux mois de travail, fin du développement le **15 décembre**. Rendu Master MLSD le **3 janvier 2027** (d'abord annoncé au 27 décembre 2026) : il reste près de trois semaines de marge pour le rapport et les imprévus.
 
 ## Principe
 

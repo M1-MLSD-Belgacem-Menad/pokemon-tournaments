@@ -15,7 +15,8 @@ Source Graphviz : [`rapport/schemas/1-architecture.dot`](rapport/schemas/1-archi
 | `tournament-service` | API REST des tournois, classements, équipes, Pokémon, formats et statistiques. Seul propriétaire du schéma `tournament_db`. | T-01, F-01, F-02, F-04, F-05, F-06, E-03 |
 | `user-service` | Inscription, connexion, émission de jetons JWT. Seul propriétaire du schéma `user_db`. | T-07, F-03, E-03 |
 | `scraper` | Tâche batch qui récupère les résultats sur les sites sources et les envoie au `tournament-service` par gRPC (enrichissement PokéAPI en REST). Ne touche jamais la base directement. | T-17, E-02, E-03 |
-| `entrainement` | CronJob quotidien (7 h) qui réentraîne le modèle de matchup et les archétypes, avec l'image du `tournament-service`. Lit et écrit `tournament_db`. | F-06 |
+| `entraineur` | Deployment à une réplique, avec l'image du `tournament-service` (`python -m app.entraineur`) : lit les événements `TournoiImporte` de la liste Redis et réentraîne le modèle de matchup et les archétypes, une fois par lot d'imports. Lit et écrit `tournament_db`. |
+| `redis` | Redis 8.12 : liste d'événements entre le `tournament-service` et l'`entraineur` ([08-evenements.md](08-evenements.md)). |
 | `frontend` | Pages web. N'appelle que les API, sans logique métier. | E-01, B-01 (présentation) |
 | Gateway | Point d'entrée unique, routage par préfixe d'URL. | T-06, E-04 |
 | MySQL | Persistance, un schéma par service. | T-08, T-14 |
@@ -26,7 +27,7 @@ Source Graphviz : [`rapport/schemas/1-architecture.dot`](rapport/schemas/1-archi
 - **[Reco] Scraper en `CronJob` Kubernetes** plutôt qu'en service permanent : le scraping est une tâche longue et ponctuelle (E-02). Il appelle l'API du `tournament-service` au lieu d'écrire en base, ce qui respecte « un service gère ses propres données » (E-03) et donne un deuxième lien inter-services (T-07).
 - **Frontend en Jinja2** (décision du 14/10) : pages HTML rendues côté serveur par un petit service FastAPI, avec CSS. Tout reste en Python, sans second écosystème (Node, build).
 - **[Reco] Un seul serveur MySQL, deux schémas, deux comptes** : chaque service a son schéma et un utilisateur MySQL qui n'a de droits que sur celui-ci. On respecte E-03 sans faire tourner deux bases.
-- **[Reco] Pas de message broker au départ.** Kafka/RabbitMQ sont au programme (E-02) mais un CronJob suffit pour du scraping périodique. Option si le temps le permet : le scraper publie dans une file et le `tournament-service` consomme.
+- **Événements Redis pour l'entraînement (palier 15, ajouté en 1.1.0).** Le scraping reste un CronJob. Après chaque nouveau tournoi, le `tournament-service` publie `TournoiImporte` dans une liste Redis ; l'`entraineur` la consomme et réentraîne une fois par lot. Une liste Redis suffit pour un seul consommateur, sans Kafka ni RabbitMQ. Détails : [08-evenements.md](08-evenements.md).
 - **gRPC pour l'import** (bonus T-02, étape 12) : le scraper envoie chaque tournoi au `tournament-service` par l'appel gRPC `TournamentImporter.Import` (port 50051, interne au cluster). Le contrat typé est `services/tournament-service/app/tournament.proto`, copié à l'identique dans `services/scraper/` (un test le vérifie). Les classes Python sont générées au démarrage par `grpc.protos_and_services`, sans fichier généré à maintenir. La validation (Pydantic) et la transaction sont les mêmes que pour la route REST `/internal/import`, gardée pour les essais via Swagger. L'enrichissement PokéAPI reste en REST. Les routes REST `/internal/*` exigent l'en-tête `X-Internal-Token` (variable `INTERNAL_TOKEN`, Secret `app-secrets`) ; l'appel gRPC `Import` exige le même jeton dans la métadonnée `x-internal-token` (`UNAUTHENTICATED` sinon). La NetworkPolicy limite en plus le port 50051 au scraper, mais elle n'est appliquée qu'avec Calico (ou un autre réseau qui la gère) : le jeton protège même sans.
 
 ## 2. API REST (première version)
@@ -194,7 +195,7 @@ Le frontend charge `/api/formats/{code}/legal-pokemon`, l'utilisateur choisit ju
 
 ### Réentraînement du modèle
 
-Le CronJob `entrainement` (7 h, une heure après le scraper) lance `python -m app.train` : lecture des matchs dont les deux équipes sont connues, évaluation sur les tournois les plus récents, réentraînement sur tout, puis remplacement du modèle de chaque format dans une transaction.
+L'`entraineur`, réveillé par les événements Redis de l'import ([08-evenements.md](08-evenements.md)), lance l'entraînement de `app/train.py` : lecture des matchs dont les deux équipes sont connues, évaluation sur les tournois les plus récents, réentraînement sur tout, puis remplacement du modèle de chaque format dans une transaction.
 
 ## 5. Déploiement
 
@@ -210,7 +211,8 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 - `rbac.yaml` : ServiceAccounts, Role et RoleBinding `lecteur`
 - `network-policies.yaml` : refus par défaut et listes blanches
 - `mysql/` : `deployment.yaml`, `service.yaml`, `pvc.yaml`, `initdb/user-db.sh` (ConfigMap `mysql-initdb`)
-- `tournament/` : `deployment.yaml`, `service.yaml`, `cronjob-entrainement.yaml`
+- `tournament/` : `deployment.yaml`, `service.yaml`
+- `redis/` : `deployment.yaml`, `service.yaml` ; `entraineur/` : `deployment.yaml`
 - `user/` : `deployment.yaml`, `service.yaml`
 - `frontend/` : `deployment.yaml`, `service.yaml`
 - `scraper/` : `cronjob.yaml`

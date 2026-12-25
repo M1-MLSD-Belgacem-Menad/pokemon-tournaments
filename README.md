@@ -4,9 +4,9 @@ Application web autour des résultats de tournois Pokémon : recensement des tou
 
 Binôme : Menad Acheraiou et Belgacem Smaali (Master 1 MLSD).
 
-Liens : [Release v1.0.4](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.0.4) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
+Liens : [Release v1.1.0](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.1.0) · images Docker Hub [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper) · [rapport](docs/rapport/rapport.md)
 
-> **Statut** : version rendue `v1.0.4` (retouches d'affichage en 1.0.2 ; autoscaling horizontal des trois services sans état et script `demo.sh` en 1.0.3 ; 20 tournois importés par défaut avec Compose, `./demo.sh plus` et message quand les données manquent en 1.0.4). Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur la v1.0.1 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27) ; puis le 2 décembre sur la v1.0.4 sur minikube avec `demo.sh` (étape metrics-server comprise, smoke test 30/30, montée en charge des HPA). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, HorizontalPodAutoscaler, CronJobs `scraper` et `entrainement`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
+> **Statut** : version rendue `v1.1.0` (Redis et entraîneur relié par des événements en 1.1.0 ; retouches d'affichage en 1.0.2 ; autoscaling horizontal des trois services sans état et script `demo.sh` en 1.0.3 ; 20 tournois importés par défaut avec Compose, `./demo.sh plus` et message quand les données manquent en 1.0.4). Les commandes de ce fichier ont été vérifiées le 1er décembre 2026 sur la v1.0.1 sur Docker Compose (clone propre), sur minikube (images Docker Hub) et sur GKE (`k8s/smoke-test.sh` : 27 vérifications sur 27) ; puis le 2 décembre sur la v1.0.4 sur minikube avec `demo.sh` (étape metrics-server comprise, smoke test 30/30, montée en charge des HPA). Services : `tournament-service` (tournois, Pokémon, statistiques, modèle de matchup), `user-service` (inscription, connexion, JWT), `scraper` (Limitless, import par gRPC, puis enrichissement par PokéAPI), `frontend` (pages HTML). Déploiement : Docker Compose, manifestes Kubernetes (Ingress HTTPS, HorizontalPodAutoscaler, CronJob `scraper`, Redis et Deployment `entraineur`, NetworkPolicy, Pod Security), cluster GKE par Terraform, CI GitHub Actions et publication sur Docker Hub.
 
 ## Documentation
 
@@ -42,18 +42,18 @@ Liens : [Release v1.0.4](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tourn
 
 ## Architecture en bref
 
-Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Un second CronJob, `entrainement` (même image que le `tournament-service`), recalcule chaque jour le modèle de matchs et les archétypes. Détails dans [02-architecture.md](docs/02-architecture.md).
+Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Après chaque nouveau tournoi importé, le `tournament-service` publie un événement `TournoiImporte` dans une liste Redis ; l'`entraineur` (même image que le `tournament-service`, autre commande) le lit et recalcule le modèle de matchs et les archétypes, une fois par lot d'imports. Détails dans [08-evenements.md](docs/08-evenements.md). Détails dans [02-architecture.md](docs/02-architecture.md).
 
 ## Démarrage rapide (une commande)
 
-Pour essayer l'application sans lire la suite : il suffit de Git, de Docker (Docker Desktop sous Windows et macOS) et d'`openssl` (déjà présent sous macOS, dans Git Bash et dans la plupart des distributions Linux). Le script `demo.sh` crée `.env` avec des valeurs aléatoires, tire les images Docker Hub de la version fixée dans `k8s/kustomization.yaml` (`amd64` et `arm64`), démarre l'application, importe les derniers tournois puis entraîne le modèle de matchup.
+Pour essayer l'application sans lire la suite : il suffit de Git, de Docker (Docker Desktop sous Windows et macOS) et d'`openssl` (déjà présent sous macOS, dans Git Bash et dans la plupart des distributions Linux). Le script `demo.sh` crée `.env` avec des valeurs aléatoires, tire les images Docker Hub de la version fixée dans `k8s/kustomization.yaml` (`amd64` et `arm64`), démarre l'application, importe les derniers tournois puis attend que l'entraîneur ait recalculé le modèle de matchup.
 
 ```bash
 git clone https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments.git
 cd pokemon-tournaments
 ./demo.sh compose     # Docker Compose, puis http://localhost:8080
 ./demo.sh minikube    # variante Kubernetes (minikube, kubectl et curl en plus) : smoke test, puis https://pokemon.local
-./demo.sh plus        # importe les 50 derniers tournois (./demo.sh plus 80 : les 80 derniers) et réentraîne le modèle
+./demo.sh plus        # importe les 50 derniers tournois (./demo.sh plus 80 : les 80 derniers), puis attend le réentraînement
 ./demo.sh stop        # arrête et supprime ce que le script a lancé (le .env est gardé)
 ```
 
@@ -113,10 +113,12 @@ docker compose run --rm --build scraper          # tournois récents, puis types
 docker compose run --rm --build scraper enrich   # seulement l'enrichissement PokéAPI
 ```
 
-Réentraîner à la main le modèle de matchup (profil Compose `entrainement`, même image que le `tournament-service`) :
+Le modèle de matchup est réentraîné par le service `entraineur` environ 30 secondes après le dernier tournoi importé (événements Redis, [08-evenements.md](docs/08-evenements.md)). Le suivre, ou le relancer à la main en écrivant un événement avec `redis-cli` :
 
 ```bash
-docker compose run --rm --build entrainement
+docker compose logs -f entraineur
+docker compose exec redis redis-cli LPUSH evenements manuel
+docker compose exec redis redis-cli LRANGE evenements 0 -1   # événements en attente
 ```
 
 `--build` reconstruit l'image du scraper si son code a changé : `docker compose up --build` ne le fait pas, le scraper n'étant lancé qu'à la demande.
@@ -176,7 +178,7 @@ minikube tunnel                                           # dans un autre termin
 
 Autoscaling : `k8s/hpa.yaml` fait varier de 2 à 4 pods le frontend, le `tournament-service` et le `user-service` (cible : 70 % des requests CPU, lue par metrics-server ; `kubectl -n pokemon get hpa`, les pourcentages apparaissent après une minute environ). Les Deployments n'ont donc pas de `replicas` : le HPA en est seul maître, et un `kubectl apply` en pleine charge ne ramène pas le nombre de pods à 2. Au premier apply (cluster neuf, ou mise à jour d'une version qui fixait `replicas: 2`), chaque Deployment démarre ou passe brièvement à 1 pod, puis le HPA remonte à 2 en une quinzaine de secondes. Attention : `kubectl scale --replicas=0` désactive le HPA jusqu'au prochain `scale` vers une valeur non nulle.
 
-Le scraper tourne chaque jour à 6 h, heure de Paris (CronJob), et le modèle de matchup est réentraîné à 7 h (CronJob `entrainement`). Pour lancer le scraper tout de suite :
+Le scraper tourne chaque jour à 6 h, heure de Paris (CronJob) ; le modèle de matchup est réentraîné juste après par l'`entraineur`, à partir des événements Redis de l'import. Pour lancer le scraper tout de suite :
 
 ```bash
 kubectl -n pokemon create job --from=cronjob/scraper scraper-manuel
@@ -184,19 +186,19 @@ kubectl -n pokemon logs -f job/scraper-manuel
 kubectl -n pokemon delete job scraper-manuel   # avant de le relancer
 ```
 
-Même principe pour l'entraînement : `kubectl -n pokemon create job --from=cronjob/entrainement entrainement-manuel`.
+L'entraînement se relance à la main par un événement : `kubectl -n pokemon exec deploy/redis -- redis-cli LPUSH evenements manuel`, puis `kubectl -n pokemon logs -f deploy/entraineur`.
 
 Pour tester des images construites en local sans passer par Docker Hub : `minikube image build -t belgacemmenad/pokemon-tournament:<version> services/tournament-service` (`<version>` : celle de `k8s/kustomization.yaml` ; idem pour `pokemon-user` avec `services/user-service`, `pokemon-frontend` et `pokemon-scraper`), avant `kubectl apply -k k8s/`.
 
 ### Sécurité du cluster
 
 - Pod Security Admission en profil `restricted` sur le namespace (`k8s/namespace.yaml`) : l'API refuse tout pod qui tournerait en root, avec élévation de privilèges, capacités Linux ou sans profil seccomp.
-- Tous les conteneurs sans root (`nobody`, et `mysql` pour MySQL), avec un système de fichiers racine en lecture seule. MySQL n'écrit que dans son volume et dans trois dossiers temporaires (`emptyDir`).
+- Tous les conteneurs sans root (`nobody`, `mysql` pour MySQL, `redis` pour Redis), avec un système de fichiers racine en lecture seule. MySQL n'écrit que dans son volume et dans trois dossiers temporaires (`emptyDir`).
 - Requêtes et limites de CPU et de mémoire sur chaque conteneur, calées sur l'usage mesuré (commentaires dans les manifestes).
 - Un ServiceAccount par service, sans aucun droit sur l'API Kubernetes (aucun service ne l'appelle) et sans jeton monté ; un compte `lecteur` (Role en lecture seule sur les pods, leurs logs, les services et les déploiements, pas les secrets) illustre le moindre privilège pour un humain ou un outil de supervision (`k8s/rbac.yaml`).
 - Routes `/internal/*` et appel gRPC `Import` du `tournament-service` fermés par un jeton (`INTERNAL_TOKEN`, en-tête `X-Internal-Token` en REST, métadonnée `x-internal-token` en gRPC, comparaison à temps constant), en plus de l'Ingress qui n'expose pas `/internal/`. La NetworkPolicy limite le port gRPC au scraper, mais elle n'est appliquée qu'avec un réseau qui la gère (Calico sur minikube) : le jeton protège même sans.
 - Connexion limitée à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 requêtes de plus (Ingress `gateway-auth`, annotations `limit-rpm` et `limit-burst-multiplier` d'ingress-nginx), au-delà 503 ; la limite couvre `POST /api/auth/login` et la page `/login` du frontend, qui appelle le même service, avec un compteur commun.
-- NetworkPolicy (`k8s/network-policies.yaml`) : tout trafic entrant est refusé, sauf MySQL depuis le `tournament-service`, le `user-service` et le Job `entrainement`, le `tournament-service` depuis le frontend, le scraper et l'Ingress, le `user-service` depuis le frontend et l'Ingress, le frontend depuis l'Ingress.
+- NetworkPolicy (`k8s/network-policies.yaml`) : tout trafic entrant est refusé, sauf MySQL depuis le `tournament-service`, le `user-service` et l'`entraineur`, Redis depuis le `tournament-service` et l'`entraineur`, le `tournament-service` depuis le frontend, le scraper et l'Ingress, le `user-service` depuis le frontend et l'Ingress, le frontend depuis l'Ingress.
 - Trivy dans la CI : les manifestes rendus ne doivent avoir aucune alerte HIGH ou CRITICAL, et chaque image aucune faille HIGH ou CRITICAL qui a un correctif.
 
 Vérifications :
@@ -322,29 +324,30 @@ Les pages du frontend (menu en haut) :
 
 1. **Tournois** (`/`) : liste des tournois importés, du plus récent au plus ancien. Un clic ouvre le détail : podium avec les équipes complètes (objets, talents, attaques), top 16 avec drapeaux et sprites. Un clic sur un Pokémon ouvre sa **fiche** (`/pokemon/<nom>`) : usage, winrate avec intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués.
 2. **Créer une équipe** (`/builder`) : choisir jusqu'à 6 Pokémon légaux du format. Le site affiche leurs statistiques et winrates, propose les trois Pokémon à ajouter, montre les équipes de tournoi les plus proches et l'archétype de l'équipe. Après connexion, l'équipe peut être enregistrée.
-3. **Face-à-face** (`/versus`) : probabilité de victoire d'une équipe contre une autre à niveau de joueur égal, d'après le modèle entraîné par `entrainement`. Tant qu'aucun entraînement n'a eu lieu, la page l'indique.
+3. **Face-à-face** (`/versus`) : probabilité de victoire d'une équipe contre une autre à niveau de joueur égal, d'après le modèle entraîné par l'`entraineur`. Tant qu'aucun entraînement n'a eu lieu, la page l'indique.
 4. **Inscription** et **Connexion** (`/register`, `/login`), puis **Saisir un tournoi** (`/tournaments/new`) : « vainqueur seul » ou « top 16 », avec joueurs et Pokémon ; le format et les Pokémon doivent déjà être connus de la base.
 
-Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs (3 tournois et 200 matchs du format au moins) et les archétypes (500 équipes au moins) demandent assez de données : lancer `entrainement` après le scraper (commandes plus haut), et `./demo.sh plus` pour importer davantage de tournois. Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche un avertissement.
+Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs (3 tournois et 200 matchs du format au moins) et les archétypes (500 équipes au moins) demandent assez de données : l'`entraineur` les recalcule après chaque import, et `./demo.sh plus` pour importer davantage de tournois. Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche un avertissement.
 
 ## Tests
 
-Les tests du `tournament-service` et du `user-service` utilisent une base MySQL jetable sur le port 3307 :
+Les tests du `tournament-service` et du `user-service` utilisent une base MySQL jetable sur le port 3307 ; ceux du `tournament-service` aussi un Redis jetable sur le port 6379 :
 
 ```bash
 docker run --rm -d -p 3307:3306 -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=tournament_test --name mysql-test mysql:8.4
+docker run --rm -d -p 6379:6379 --name redis-test redis:8.12-alpine
 until docker exec mysql-test mysql -uroot -ptest -e "SELECT 1" tournament_test >/dev/null 2>&1; do sleep 2; done
 cd services/tournament-service   # ou services/user-service
 uv sync
 uv run pytest
-docker stop mysql-test
+docker stop mysql-test redis-test
 ```
 
 Sous Windows, les tests gRPC du `tournament-service` échouent si le chemin du dossier du projet contient un caractère non ASCII (accent, par exemple) : cloner le dépôt dans un dossier au chemin simple.
 
 ## Décisions de cadrage (14 octobre 2026)
 
-Master MLSD, rendu le 27 décembre 2026, début le 14 octobre. Kubernetes intégré. Python partout où le choix est libre. Format VGC en double, règlement en vigueur. Top 16 avec les matchs qui y ont mené ; combinaisons = paires de Pokémon. Enrichissement par API publique (PokéAPI). Frontend FastAPI + Jinja2. Le détail est dans le [cahier des contraintes](docs/01-cahier-des-contraintes.md#7-points-ambigus-contradictoires-ou-manquants).
+Master MLSD, rendu le 3 janvier 2027 (le 27 décembre 2026 dans le premier sujet), début le 14 octobre. Kubernetes intégré. Python partout où le choix est libre. Format VGC en double, règlement en vigueur. Top 16 avec les matchs qui y ont mené ; combinaisons = paires de Pokémon. Enrichissement par API publique (PokéAPI). Frontend FastAPI + Jinja2. Le détail est dans le [cahier des contraintes](docs/01-cahier-des-contraintes.md#7-points-ambigus-contradictoires-ou-manquants).
 
 ## Auteurs
 

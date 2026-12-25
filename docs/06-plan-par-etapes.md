@@ -6,7 +6,7 @@
 
 ## Objectif
 
-Livrer avant le 27 décembre 2026 l'application Pokémon (VGC double, règlement en vigueur) déployée sur Kubernetes, en atteignant les paliers du correcteur dans l'ordre (10 → 12 → 14 → 16 → 18 → 20). La règle d'arbitrage reste celle de `docs/03` : en cas de retard, on finit le palier en cours avant d'ajouter une fonctionnalité.
+Livrer avant le 3 janvier 2027 (d'abord le 27 décembre 2026) l'application Pokémon (VGC double, règlement en vigueur) déployée sur Kubernetes, en atteignant les paliers du correcteur dans l'ordre (10 → 12 → 14 → 16 → 18 → 20). La règle d'arbitrage reste celle de `docs/03` : en cas de retard, on finit le palier en cours avant d'ajouter une fonctionnalité.
 
 ## Ce qui existe déjà
 
@@ -167,12 +167,12 @@ Au choix selon le temps, à trancher au début de S8 :
 
 Choix de Menad (14 oct.) : les deux. gRPC fait (`TournamentImporter.Import`, tests des deux côtés) ; GKE écrit dans `infra/gke/` (Terraform, validé en CI), à lancer par Menad avec son compte Google Cloud (README, « Déploiement sur GKE »).
 
-## Étape 13 : rendu (S9, puis marge jusqu'au 27 déc.)
+## Étape 13 : rendu (S9, puis marge jusqu'au 3 janv.)
 
 - Mini rapport dans `docs/rapport/` (captures prises à chaque palier depuis l'étape 5), captures et rapports des labs Google (colonne MLSD), PDF unique, envoi par mail.
 - Passer `docs/05-checklist-conformite.md` ligne par ligne, clone propre « comme le correcteur ».
 
-**Critère de réussite** : toutes les cases de `docs/05` cochées, tag et Release **`v1.0.0`**, PDF envoyé avant le 27 décembre.
+**Critère de réussite** : toutes les cases de `docs/05` cochées, tag et Release **`v1.0.0`**, PDF envoyé avant le 3 janvier 2027.
 
 ---
 

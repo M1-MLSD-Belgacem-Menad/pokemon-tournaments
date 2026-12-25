@@ -21,12 +21,13 @@ digraph k8s {
     us  [label="Deployment user-service, 2 à 4 réplicas (HPA)\nService ClusterIP :8000", fillcolor="#d6e9ff"];
     ts  [label="Deployment tournament-service, 2 à 4 réplicas (HPA)\nService ClusterIP :8000 (REST) et :50051 (gRPC)", fillcolor="#d6e9ff"];
     sc  [label="CronJob scraper\n0 6 * * * Europe/Paris\nForbid, backoffLimit 0", fillcolor="#e2f5df"];
-    en  [label="CronJob entrainement\n0 7 * * * Europe/Paris\nForbid, backoffLimit 0", fillcolor="#e2f5df"];
+    en  [label="Deployment entraineur, 1 réplique (Recreate)\nconsomme la liste evenements", fillcolor="#e2f5df"];
+    rd  [label="Deployment redis, 1 réplique\nService ClusterIP :6379", fillcolor="#fff3d6"];
 
     my  [label="Deployment mysql, 1 réplique (Recreate)\nService ClusterIP :3306", fillcolor="#f8e1e7"];
     pvc [label="PVC mysql-data\n1 Gi, ReadWriteOnce", shape=cylinder, fillcolor="#f8e1e7"];
     cm  [label="ConfigMap mysql-initdb\n(user-db.sh, crée user_db)", shape=note, fillcolor="#ffffff"];
-    sec [label="Secret app-secrets\nmots de passe MySQL, JWT_SECRET, INTERNAL_TOKEN\n(secretKeyRef dans mysql, les deux services,\nle scraper ; l'entrainement lit les comptes)", shape=note, fillcolor="#ffffff"];
+    sec [label="Secret app-secrets\nmots de passe MySQL, JWT_SECRET, INTERNAL_TOKEN\n(secretKeyRef dans mysql, les deux services,\nle scraper ; l'entraîneur lit les comptes)", shape=note, fillcolor="#ffffff"];
   }
 
   nav -> ctrl [label="HTTPS"];
@@ -42,6 +43,8 @@ digraph k8s {
   ts -> my  [label="3306", color="#b83280", fontcolor="#b83280"];
   us -> my  [label="3306", color="#b83280", fontcolor="#b83280"];
   en -> my  [label="3306", color="#b83280", fontcolor="#b83280"];
+  ts -> rd  [label="6379", color="#c05621", fontcolor="#c05621"];
+  en -> rd  [label="6379", color="#c05621", fontcolor="#c05621"];
   my -> pvc [style=dashed];
   cm -> my  [style=dashed];
   sec -> my [style=dashed];

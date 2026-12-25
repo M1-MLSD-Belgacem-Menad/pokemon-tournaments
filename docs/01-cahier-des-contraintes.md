@@ -117,8 +117,8 @@ Aucune soutenance ni démonstration orale n'est mentionnée.
 | ID | Élément | Source |
 |---|---|---|
 | D-01 | Durée du projet : **deux mois**. | PLAN |
-| D-02 | Dates butoirs selon la formation : Master MLSD **27 décembre 2026** ; Master info **26 avril 2026** ; Miage GR1 1er février 2026 ; Miage GR2 7 juin 2026 ; AMSD/MLSD 16 mars 2025 ; Cyber 1er mars. | P26 |
-| D-03 | MLSD : rendu le 27 décembre ; devoir écrit « 15 décembre mars après-midi, sans document » (à confirmer). | EVM |
+| D-02 | Dates butoirs selon la formation : Master MLSD **3 janvier 2027** (27 décembre 2026 dans la première version du sujet) ; Master info **26 avril 2026** ; Miage GR1 1er février 2026 ; Miage GR2 7 juin 2026 ; AMSD/MLSD 16 mars 2025 ; Cyber 1er mars. | P26 |
+| D-03 | MLSD : rendu le 3 janvier 2027 (d'abord le 27 décembre) ; devoir écrit « 15 décembre mars après-midi, sans document » (à confirmer). | EVM |
 | D-04 | Cyber : rendu le 1er mars. | EVC |
 | D-05 | Travail **en binôme**. | P26, PROG |
 
@@ -147,7 +147,7 @@ Points relevés à la lecture du dossier. Les décisions prises par Menad le 14 
 | 3 | **Binôme** exigé par P26/PROG, absent de PLAN. | Le binôme s'organise lui-même. |
 | 4 | **Une base ou une base par service** (PLAN contre E-03). | Suivre le cours : chaque service gère ses propres données (un schéma MySQL par service). |
 | 5 | **Langage** : P26 cite Java/Node, le choix est libre. | Python partout où le choix est libre. |
-| 6 | **Formation et date butoir.** | Master **MLSD** : rendu le **27 décembre 2026** (P26, EVM). |
+| 6 | **Formation et date butoir.** | Master **MLSD** : rendu le **3 janvier 2027** (sujet mis à jour ; d'abord le 27 décembre 2026, P26, EVM). |
 | 7 | **Date de début.** | **14 octobre 2026**. |
 | 8 | **Devoir écrit MLSD** (date incohérente). | Hors périmètre de cette documentation. |
 | 9 | **« Format actuel »** non précisé. | **VGC**, combat en double, règlement en vigueur. |
