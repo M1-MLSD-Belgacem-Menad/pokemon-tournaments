@@ -136,7 +136,7 @@ Blocs d'équipe ajoutés à l'Elo, écart de log-loss sur le test (positif = pir
 
 - Les poids du modèle ne servent pas aux suggestions (section 5).
 - La page Face-à-face affiche la probabilité **à niveau de joueur égal** et, tant que `teams_help` est faux, un avertissement : la composition n'a pas d'effet mesurable, le chiffre est indicatif.
-- Le modèle est réentraîné chaque jour à 7 h. Si le scraping quotidien fait apparaître un effet des équipes (plus de tournois, plus d'historique par joueur), l'avertissement disparaît sans changer le code.
+- Le modèle est réentraîné après chaque lot d'imports. Si le scraping quotidien fait apparaître un effet des équipes (plus de tournois, plus d'historique par joueur), l'avertissement disparaît sans changer le code.
 
 **Winrates.** Sur les 233 Pokémon joués en M-C, 81 ont moins de 30 matchs et portent le badge « peu de données ». Aucun n'est plus affiché à « 100 % » sans intervalle. Les Pokémon les plus joués ont des intervalles d'environ ±1,3 point (Rillaboom : 49,0 %, entre 47,7 et 50,3 %, sur 5 776 matchs).
 

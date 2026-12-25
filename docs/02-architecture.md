@@ -1,6 +1,6 @@
 # Architecture
 
-> Ce document décrit l'architecture retenue et livrée (version v1.0.4). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
+> Ce document décrit l'architecture retenue et livrée (version v1.1.0). Les exigences qu'il satisfait renvoient aux identifiants du [cahier des contraintes](01-cahier-des-contraintes.md) (T-xx, F-xx, E-xx). Les mentions **[Reco]** signalent un choix qui n'est pas exigé par le sujet.
 
 ## 1. Vue d'ensemble
 
@@ -15,8 +15,8 @@ Source Graphviz : [`rapport/schemas/1-architecture.dot`](rapport/schemas/1-archi
 | `tournament-service` | API REST des tournois, classements, équipes, Pokémon, formats et statistiques. Seul propriétaire du schéma `tournament_db`. | T-01, F-01, F-02, F-04, F-05, F-06, E-03 |
 | `user-service` | Inscription, connexion, émission de jetons JWT. Seul propriétaire du schéma `user_db`. | T-07, F-03, E-03 |
 | `scraper` | Tâche batch qui récupère les résultats sur les sites sources et les envoie au `tournament-service` par gRPC (enrichissement PokéAPI en REST). Ne touche jamais la base directement. | T-17, E-02, E-03 |
-| `entraineur` | Deployment à une réplique, avec l'image du `tournament-service` (`python -m app.entraineur`) : lit les événements `TournoiImporte` de la liste Redis et réentraîne le modèle de matchup et les archétypes, une fois par lot d'imports. Lit et écrit `tournament_db`. |
-| `redis` | Redis 8.12 : liste d'événements entre le `tournament-service` et l'`entraineur` ([08-evenements.md](08-evenements.md)). |
+| `entraineur` | Deployment à une réplique, avec l'image du `tournament-service` (`python -m app.entraineur`) : lit les événements `TournoiImporte` de la liste Redis et réentraîne le modèle de matchup et les archétypes, une fois par lot d'imports. Lit et écrit `tournament_db`. | palier 15 |
+| `redis` | Redis 8.12 : liste d'événements entre le `tournament-service` et l'`entraineur` ([08-evenements.md](08-evenements.md)). | palier 15 |
 | `frontend` | Pages web. N'appelle que les API, sans logique métier. | E-01, B-01 (présentation) |
 | Gateway | Point d'entrée unique, routage par préfixe d'URL. | T-06, E-04 |
 | MySQL | Persistance, un schéma par service. | T-08, T-14 |
@@ -147,7 +147,7 @@ CREATE TABLE team_pokemon (
 | 013 | Modèle en deux étages | Ajoute à `matchup_model` les mesures du niveau seul (`elo_log_loss`), l'intervalle de l'effet des équipes (`delta_low`, `delta_high`) et `test_tournaments` ; vide le modèle existant, recréé par le prochain entraînement |
 | 014 | Archétypes | `archetype(format_id, name, divers, teams, wins, losses, top_teams, top_cut)` et `archetype_weight(archetype_id, pokemon_id, weight, share)` |
 
-Les colonnes ajoutées aux tables de données après la v1 sont **nullables**, pour que les données déjà scrapées restent valides ; les tables du modèle (012 à 014) sont recalculées chaque jour.
+Les colonnes ajoutées aux tables de données après la v1 sont **nullables**, pour que les données déjà scrapées restent valides ; les tables du modèle (012 à 014) sont recalculées après chaque lot d'imports.
 
 ### `user_db`
 
@@ -168,7 +168,7 @@ CREATE TABLE app_user (
 - **Winrate par matchup** : à partir de `game_match`, on compare l'équipe du vainqueur et celle du perdant (Pokémon contre Pokémon). Tous les joueurs et tous les matchs du tournoi sont enregistrés, pour que les winrates ne viennent pas que des joueurs qui ont gagné. Seuls les matchs dont les deux joueurs ont publié leur équipe comptent.
 - **[Reco]** Calcul en SQL (requêtes ou vues) à la demande. Une table de cache ne se justifie que si c'est mesurablement lent.
 - **Fiabilité** : chaque winrate est accompagné d'un intervalle de confiance de Wilson à 95 %, d'une version lissée (prior Beta(5, 5)) et d'un drapeau « peu de données » sous 30 matchs.
-- **Modèle de matchup** : par format, le niveau des joueurs (Elo) en décalage fixe puis un poids par Pokémon (régression logistique écrite avec NumPy et SciPy), entraîné chaque jour à 7 h par le CronJob `entrainement` (même image que le `tournament-service`) et stocké dans `matchup_model` et `matchup_weight` (migrations 012 et 013). L'API prédit en additionnant les poids. Les suggestions du créateur viennent de la co-occurrence des Pokémon dans les équipes du format avec un seul Pokémon choisi, puis des 25 équipes de tournoi les plus proches (k plus proches voisins) dès deux Pokémon. Détails : [07-apprentissage.md](07-apprentissage.md).
+- **Modèle de matchup** : par format, le niveau des joueurs (Elo) en décalage fixe puis un poids par Pokémon (régression logistique écrite avec NumPy et SciPy), entraîné par l'`entraineur` après chaque lot d'imports (même image que le `tournament-service`) et stocké dans `matchup_model` et `matchup_weight` (migrations 012 et 013). L'API prédit en additionnant les poids. Les suggestions du créateur viennent de la co-occurrence des Pokémon dans les équipes du format avec un seul Pokémon choisi, puis des 25 équipes de tournoi les plus proches (k plus proches voisins) dès deux Pokémon. Détails : [07-apprentissage.md](07-apprentissage.md).
 
 ## 4. Flux de données
 
@@ -230,7 +230,7 @@ Fichiers de `k8s/` (assemblés par `kustomization.yaml`) :
 
 ### Sécurité (palier 18/20)
 
-**[Reco]** dans cet ordre, du moins coûteux au plus coûteux : Secrets + RBAC minimal par ServiceAccount, conteneurs non-root (`USER` dans le Dockerfile), `NetworkPolicy` (MySQL n'est joignable que par le `tournament-service`, le `user-service` et le Job `entrainement`), HTTPS sur l'Ingress. Le mTLS (service mesh) n'est pas fait : voir le rapport.
+**[Reco]** dans cet ordre, du moins coûteux au plus coûteux : Secrets + RBAC minimal par ServiceAccount, conteneurs non-root (`USER` dans le Dockerfile), `NetworkPolicy` (MySQL n'est joignable que par le `tournament-service`, le `user-service` et l'`entraineur`), HTTPS sur l'Ingress. Le mTLS (service mesh) n'est pas fait : voir le rapport.
 
 ### Cloud (palier 20/20, bonus)
 

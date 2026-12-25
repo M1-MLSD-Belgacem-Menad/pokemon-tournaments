@@ -1,9 +1,9 @@
 // Schéma 4 : modèle de données (services/*/migrations). Trait plein : clé étrangère. Pointillé rouge : référence logique entre bases, sans clé étrangère.
 digraph donnees {
-  rankdir=LR;
-  graph [fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.7, pad=0.2];
-  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
-  edge  [fontname="Helvetica", fontsize=9, color="#4a5568"];
+  rankdir=TB;
+  graph [fontname="Arial", fontsize=12, nodesep=0.2, ranksep=0.45, pad=0.2];
+  node  [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
+  edge  [fontname="Arial", fontsize=10.5, color="#4a5568"];
 
   subgraph cluster_user {
     label="user_db (compte users)"; style=dashed; color="#718096";
@@ -13,10 +13,10 @@ digraph donnees {
   subgraph cluster_t {
     label="tournament_db (compte tournament)"; style=dashed; color="#718096";
     format     [label="format\ncode, name, is_current"];
-    tournament [label="tournament\nname, date, source, source_url UNIQUE,\ndetail_level, created_by"];
+    tournament [label="tournament\nname, date, source,\nsource_url UNIQUE,\ndetail_level, created_by"];
     player     [label="player\nname, country"];
-    standing   [label="standing\nplacement, wins, losses"];
-    game_match [label="game_match\nround, player1, player2, winner"];
+    standing   [label="standing\nplacement,\nwins, losses"];
+    game_match [label="game_match\nround, player1,\nplayer2, winner"];
     team_pokemon [label="team_pokemon\nslot, ability_id, item_id"];
     tpm        [label="team_pokemon_move\nslot"];
     saved_team [label="saved_team\nuser_id, name"];

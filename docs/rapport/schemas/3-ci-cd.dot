@@ -1,9 +1,10 @@
 // Schéma 3 : pipeline GitHub Actions (.github/workflows/ci.yml).
 digraph ci {
-  rankdir=LR;
-  graph [fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.6, pad=0.2];
-  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
-  edge  [fontname="Helvetica", fontsize=9, color="#4a5568"];
+  rankdir=TB;
+  compound=true;
+  graph [fontname="Arial", fontsize=12, nodesep=0.15, ranksep=0.45, pad=0.2];
+  node  [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
+  edge  [fontname="Arial", fontsize=11, color="#4a5568"];
 
   dev [label="push, pull request\nou tag v*", shape=ellipse, fillcolor="#ffffff"];
 
@@ -18,13 +19,15 @@ digraph ci {
   deploy [label="deploy\ncluster kind jetable,\ningress-nginx, images construites,\nk8s/smoke-test.sh (38 vérifications)", fillcolor="#e2f5df"];
 
   publish [label="publish (tag v* seulement)\nbuildx + QEMU\namd64 et arm64", fillcolor="#fde8c8"];
-  hub [label="Docker Hub\nbelgacemmenad/pokemon-*:1.1.0", shape=cylinder, fillcolor="#d6e9ff"];
-  mk  [label="minikube", shape=ellipse, fillcolor="#ffffff"];
-  gke [label="GKE (Terraform)", shape=ellipse, fillcolor="#ffffff"];
+  hub [label="Docker Hub\nbelgacemmenad/pokemon-*:<version>", shape=cylinder, fillcolor="#d6e9ff"];
+  mk  [label="minikube\nkubectl apply -k k8s/", shape=ellipse, fillcolor="#ffffff"];
+  gke [label="GKE (Terraform)\nkubectl apply -k k8s/", shape=ellipse, fillcolor="#ffffff"];
 
-  dev -> lint; dev -> t1; dev -> t2; dev -> t3; dev -> t4; dev -> deploy;
-  lint -> publish [label="needs"]; t1 -> publish; t2 -> publish; t3 -> publish; t4 -> publish; deploy -> publish [label="needs"];
+  dev -> lint; dev -> t2 [lhead=cluster_test]; dev -> deploy;
+  dev -> t1 [style=invis]; dev -> t3 [style=invis]; dev -> t4 [style=invis];
+  lint -> publish [label="needs"]; t2 -> publish [ltail=cluster_test, label="needs"];
+  t1 -> publish [style=invis]; t3 -> publish [style=invis]; t4 -> publish [style=invis]; deploy -> publish [label="needs"];
   publish -> hub [label="push"];
-  hub -> mk [label="kubectl apply -k k8s/"];
-  hub -> gke [label="kubectl apply -k k8s/"];
+  hub -> mk;
+  hub -> gke;
 }
