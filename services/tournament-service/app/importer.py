@@ -2,6 +2,7 @@
 
 import pymysql
 
+from app import events
 from app.schemas import TournamentImport
 
 
@@ -141,4 +142,8 @@ def store_import(conn: pymysql.Connection, data: TournamentImport) -> tuple[int,
                 return existing["id"], False
             raise ValueError(f"données incohérentes : {e.args[1]}") from e
     conn.commit()
+    # Après le commit : l'entraîneur ne reçoit que des tournois réellement en base.
+    events.publish(
+        events.tournament_imported(tournament_id, data.format, data.source_url)
+    )
     return tournament_id, True
