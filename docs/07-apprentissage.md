@@ -29,7 +29,7 @@ Volume mesuré le 10 novembre 2026 :
 
 Le 10 novembre 2026, le téléchargement de 300 tournois s'est arrêté à 94 : Limitless renvoie « 429 Too Many Requests » au-delà, même avec une pause d'une seconde entre deux requêtes. Il faut une pause d'au moins trois secondes pour en récupérer davantage.
 
-Avec environ 150 Pokémon légaux, 1 600 matchs donnent une dizaine de matchs par poids à estimer : c'est trop peu. 7 900 matchs suffisent pour un modèle régularisé. Le scraping quotidien fait grossir la base d'environ 30 tournois par jour.
+Avec environ 150 Pokémon légaux, 1 600 matchs donnent une dizaine de matchs par poids à estimer : c'est trop peu. 7 900 matchs suffisent pour un modèle régularisé. Le scraping quotidien ajoute à la base les nouveaux tournois du jour (30 au plus par passage).
 
 ## 3. Winrates fiables
 
@@ -146,7 +146,7 @@ Blocs d'équipe ajoutés à l'Elo, écart de log-loss sur le test (positif = pir
 
 Le modèle est linéaire : il tient dans une table de poids (`matchup_weight`) et une ligne de métriques (`matchup_model`) par format, avec la log-loss du niveau seul, l'intervalle de Δ et le nombre de tournois de test (migration 013, qui supprime les modèles entraînés avant elle : le prochain entraînement les recrée). L'API prédit en additionnant des poids lus en base. NumPy et SciPy ne servent qu'à l'entraînement, qui tourne dans la même image Docker que le tournament-service avec une autre commande. Si l'optimisation ne converge pas, le format est signalé en erreur et l'ancien modèle reste en base.
 
-L'entraîneur (`k8s/entraineur/deployment.yaml`, service `entraineur` de Compose) réentraîne après chaque lot de tournois importés, à partir des événements Redis ([08-evenements.md](08-evenements.md)). Avant la version 1.1.0, c'était un CronJob à 7 h. Chaque format est remplacé dans une transaction : l'API ne lit jamais un modèle à moitié écrit, et les deux répliques du tournament-service voient le même modèle sans volume partagé. Le pod a le label `app: entraineur`, autorisé à joindre MySQL et Redis par la NetworkPolicy.
+L'entraîneur (`k8s/entraineur/deployment.yaml`, service `entraineur` de Compose) réentraîne après chaque lot de tournois importés, à partir des événements Redis ([08-evenements.md](08-evenements.md)). Avant la version 1.1.0, c'était un CronJob à 7 h. Chaque format est remplacé dans une transaction : l'API ne lit jamais un modèle à moitié écrit, et toutes les répliques du tournament-service voient le même modèle sans volume partagé. Le pod a le label `app: entraineur`, autorisé à joindre MySQL et Redis par la NetworkPolicy.
 
 ```bash
 # Kubernetes : relancer un entraînement en écrivant un événement à la main

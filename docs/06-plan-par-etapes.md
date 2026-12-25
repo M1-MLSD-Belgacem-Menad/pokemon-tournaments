@@ -4,11 +4,21 @@
 
 > Rédigé le 14 octobre 2026. Il s'appuie sur `docs/01` à `docs/05` du dépôt et sur les décisions de Menad. Il ne remplace pas le calendrier de `docs/03-plan-de-developpement.md` : il le rend exécutable, étape par étape. Chaque étape se termine par une ou plusieurs PR fusionnées sur `main`, avec la CI verte.
 
+## Bilan au 25 décembre 2026
+
+Les étapes 1 à 12 sont terminées. L'étape 13 (rendu) est en cours : le rapport et la `v1.0.0` sont faits, il reste les labs Google, le PDF unique et l'envoi (cases vides de la [checklist](05-checklist-conformite.md)). La suite du document est le plan d'origine. Ce qui a changé en route :
+
+- **Matchs** (étape 3) : tous les joueurs et tous les matchs sont enregistrés, pas seulement ceux du top 16.
+- **Versions** : les premiers tags prévus (`v0.1.0` à `v0.5.0`) n'existent pas, le premier est `v0.6.0`.
+- **Sécurité** (étape 11) : mTLS non fait, raison dans le rapport (section 2).
+- **Bonus** (étape 12) : gRPC et GKE faits tous les deux. Cluster GKE déployé le 18 novembre (0.8.0) et le 1er décembre (1.0.1), puis détruit.
+- **Ajouts hors plan** : modèle de matchs, suggestions et archétypes ([07-apprentissage.md](07-apprentissage.md)), autoscaling et `demo.sh` (1.0.3), Redis et entraîneur pour le palier 15 (1.1.0, [08-evenements.md](08-evenements.md)).
+
 ## Objectif
 
 Livrer avant le 3 janvier 2027 (d'abord le 27 décembre 2026) l'application Pokémon (VGC double, règlement en vigueur) déployée sur Kubernetes, en atteignant les paliers du correcteur dans l'ordre (10 → 12 → 14 → 16 → 18 → 20). La règle d'arbitrage reste celle de `docs/03` : en cas de retard, on finit le palier en cours avant d'ajouter une fonctionnalité.
 
-## Ce qui existe déjà
+## Ce qui existait au départ (14 octobre)
 
 | Élément | État |
 |---|---|
@@ -31,7 +41,7 @@ Ce sont des choix par défaut, les plus simples. Chacun se change facilement.
 
 ---
 
-## Étape 1 : socle du dépôt (S1, 14–20 oct.) — prête à démarrer
+## Étape 1 : socle du dépôt (S1, 14–20 oct.)
 
 **Résultat attendu** : un dépôt organisé et un premier service qui démarre en conteneur à côté de MySQL, testé par la CI.
 
@@ -165,7 +175,7 @@ Au choix selon le temps, à trancher au début de S8 :
 
 **Critère de réussite** : capture de l'appli servie depuis GKE, ou import réussi par gRPC avec son test.
 
-Choix de Menad (14 oct.) : les deux. gRPC fait (`TournamentImporter.Import`, tests des deux côtés) ; GKE écrit dans `infra/gke/` (Terraform, validé en CI), à lancer par Menad avec son compte Google Cloud (README, « Déploiement sur GKE »).
+Choix de Menad (14 oct.) : les deux. gRPC fait (`TournamentImporter.Import`, tests des deux côtés) ; GKE fait avec `infra/gke/` (Terraform) : smoke test 19/19 le 18 novembre, 27/27 le 1er décembre (rapport, section 6).
 
 ## Étape 13 : rendu (S9, puis marge jusqu'au 3 janv.)
 

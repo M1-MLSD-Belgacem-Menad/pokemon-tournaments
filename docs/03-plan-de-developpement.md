@@ -4,6 +4,8 @@
 
 > **Calendrier** : début le **mercredi 14 octobre 2026** (décision), deux mois de travail, fin du développement le **15 décembre**. Rendu Master MLSD le **3 janvier 2027** (d'abord annoncé au 27 décembre 2026) : il reste près de trois semaines de marge pour le rapport et les imprévus.
 
+> **Bilan au 25 décembre 2026** : les trois étapes et tous les paliers sont faits, y compris le palier 15 ajouté ensuite. Le mTLS (en option en S8) n'est pas fait. Il reste les labs Google, le PDF unique et l'envoi. Les écarts avec le plan sont dans [06-plan-par-etapes.md](06-plan-par-etapes.md).
+
 ## Principe
 
 Le barème de P26 récompense d'abord l'**intégration technique** (B-01, B-02), avant les fonctionnalités. Le plan entrelace donc les étapes Pokémon (PLAN) et les paliers techniques (P26), pour qu'à chaque fin de semaine il existe une version **déployée et démontrable** qui a atteint un palier. Si le temps manque, on s'arrête à un palier complet plutôt qu'avec des fonctionnalités à moitié faites.
@@ -29,6 +31,7 @@ Le détail du workflow GitHub est dans le [guide de contribution](04-guide-de-co
 | 10/20 | 1 service, Dockerfile, Docker Hub, Deployment + Service K8s | `tournament-service` avec lecture des tournois |
 | 12/20 | Gateway (Ingress) | Accès par `/api/...` et frontend derrière l'Ingress |
 | 14/20 | 2e service relié | Scraper qui appelle l'API du `tournament-service`, puis `user-service` (JWT vérifié par `tournament-service`) |
+| 15/20 (ajouté en décembre) | 3e service relié par une liste d'événements | Entraîneur du modèle de matchup, réveillé par Redis après chaque import |
 | 16/20 | Base de données | MySQL avec PVC dans le cluster |
 | 18/20 | Sécurité du cluster | Secrets, RBAC, NetworkPolicy, HTTPS, mTLS en option |
 | 20/20 | Cloud et/ou sécurité | GKE via Terraform (bonus) |
@@ -57,25 +60,25 @@ Les labs Google (L-03, L-04) sont individuels et indépendants du code : **[Reco
 - [x] Choisir la source : API JSON de play.limitlesstcg.com.
 - [x] Enregistrer des réponses réelles de l'API dans `services/scraper/tests/fixtures/`.
 - [x] `parse_standings()` et `parse_pairings()` testés sur ces fichiers.
-- [ ] Migration 001 ; `POST /internal/import` transactionnel et idempotent (même `source_url` = pas de doublon).
-- [ ] `GET /api/tournaments`, `GET /api/tournaments/{id}`.
-- [ ] Pages frontend : liste des tournois, détail avec top 16 et équipes.
-- [ ] Enrichissement, dans l'ordre de F-02 : types, attaques, talents, objets, statistiques (une migration et une issue chacun).
+- [x] Migration 001 ; `POST /internal/import` transactionnel et idempotent (même `source_url` = pas de doublon).
+- [x] `GET /api/tournaments`, `GET /api/tournaments/{id}`.
+- [x] Pages frontend : liste des tournois, détail avec top 16 et équipes.
+- [x] Enrichissement, dans l'ordre de F-02 : types, attaques, talents, objets, statistiques (une migration chacun, 003 à 007).
 
 ### Étape 2 : espace utilisateur
 
-- [ ] Migration `user_db` 001 ; `register`, `login`, `me`.
-- [ ] Mots de passe hachés, JWT signé, clé dans un Secret.
-- [ ] Vérification du JWT dans `tournament-service`.
-- [ ] Formulaire de saisie : choix du niveau de détail, validation (classements contigus, 6 Pokémon max par équipe).
-- [ ] Tests : inscription en double refusée, connexion échouée, écriture sans jeton refusée (401).
+- [x] Migration `user_db` 001 ; `register`, `login`, `me`.
+- [x] Mots de passe hachés, JWT signé, clé dans un Secret.
+- [x] Vérification du JWT dans `tournament-service`.
+- [x] Formulaire de saisie : choix du niveau de détail, validation (classements contigus, 6 Pokémon max par équipe).
+- [x] Tests : inscription en double refusée, connexion échouée, écriture sans jeton refusée (401).
 
 ### Étape 3 : créateur d'équipes
 
-- [ ] Définir le format courant et sa liste de Pokémon légaux (calculée depuis les tournois scrapés du format le plus récent).
-- [ ] Écran de construction limité aux Pokémon légaux (contrôle aussi côté API).
-- [ ] Requêtes de statistiques et tests sur un jeu de données connu.
-- [ ] Sauvegarde d'équipes par utilisateur.
+- [x] Définir le format courant et sa liste de Pokémon légaux (calculée depuis les tournois scrapés du format le plus récent).
+- [x] Écran de construction limité aux Pokémon légaux (contrôle aussi côté API).
+- [x] Requêtes de statistiques et tests sur un jeu de données connu.
+- [x] Sauvegarde d'équipes par utilisateur.
 
 ## Rapport final (L-02, L-05)
 

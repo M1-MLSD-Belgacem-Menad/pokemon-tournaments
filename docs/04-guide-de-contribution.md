@@ -2,6 +2,8 @@
 
 > Le dossier fourni n'impose aucune convention de dépôt, de commit ou de test (cahier, point 16). Il insiste seulement sur GitHub comme outil de versioning **et de gestion de projet** (T-16, V-02) et sur le contrôle continu via GitHub (V-03). Tout ce guide est donc **[Reco]** : il vise à rendre ce travail visible pour le correcteur.
 
+> **En pratique** (25 décembre 2026), trois recommandations n'ont pas été suivies à la lettre : les paliers sont suivis par des issues (n° 15 à 20) au lieu de milestones, les PR sont fusionnées par commit de fusion et non en squash, et beaucoup de messages de commit sont de simples phrases en français, sans préfixe `feat` ou `fix`.
+
 ## 1. Gestion de projet sur GitHub
 
 - **Issues** : une issue par tâche du [plan](03-plan-de-developpement.md), avec un critère de fin vérifiable (« `GET /api/tournaments` renvoie le top 16 importé », pas « faire l'API »).
@@ -44,7 +46,7 @@ Exemples : `feat(scraper): extraire le top 16 d'une page de tournoi`, `ci: publi
 
 `.github/workflows/ci.yml` :
 
-1. À chaque PR et push sur `main` : installation, lint (`ruff check` et `ruff format --check`), tests (`pytest`) pour chaque service.
+1. À chaque PR et push sur `main` : installation, lint (`ruff check` et `ruff format --check`), tests (`pytest`) et construction de l'image pour chaque service, contrôle des manifestes et des images par Trivy, `terraform validate`, puis déploiement sur un cluster kind jetable et `k8s/smoke-test.sh`.
 2. Au push d'un tag `v*` : construction des images et publication sur Docker Hub (identifiants dans les **secrets GitHub**, jamais dans le dépôt).
 
 ## 6. Code Python
@@ -63,7 +65,7 @@ Exemples : `feat(scraper): extraire le top 16 d'une page de tournoi`, `ci: publi
 - `pytest` + `TestClient` de FastAPI.
 - Chaque route a au moins un test de cas nominal et un test d'erreur.
 - Le scraper est testé sur des réponses JSON enregistrées (Limitless, PokéAPI), **jamais** sur les sites réels.
-- Les tests qui touchent la base utilisent une base MySQL jetable (service `mysql` dans la CI).
+- Les tests qui touchent la base utilisent une base MySQL jetable, et ceux du `tournament-service` aussi un Redis jetable (services `mysql` et `redis` dans la CI).
 - Une PR qui casse un test n'est pas fusionnée ; on ne désactive pas un test pour passer.
 
 ## 8. Documentation
