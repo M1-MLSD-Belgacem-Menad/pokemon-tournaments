@@ -1,9 +1,9 @@
 // Schéma 2 : déploiement Kubernetes (namespace pokemon) et flux autorisés par les NetworkPolicy.
 digraph k8s {
   rankdir=TB;
-  graph [fontname="Helvetica", fontsize=11, nodesep=0.6, ranksep=0.8, pad=0.2];
-  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
-  edge  [fontname="Helvetica", fontsize=9, color="#4a5568"];
+  graph [fontname="Arial", fontsize=12, nodesep=0.18, ranksep=0.55, pad=0.2];
+  node  [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#f4f6fa", color="#4a5568"];
+  edge  [fontname="Arial", fontsize=11, color="#4a5568"];
 
   nav [label="Navigateur", shape=ellipse, fillcolor="#ffffff"];
 
@@ -17,17 +17,17 @@ digraph k8s {
 
     gw  [label="Ingress gateway (pokemon.local, TLS Secret pokemon-tls)\n/api/auth → user-service   /api → tournament-service   / → frontend\n\nIngress gateway-auth : Exact /api/auth/login et /login, limit-rpm 20", shape=note, fillcolor="#fff3d6"];
 
-    fe  [label="Deployment frontend, 2 à 4 réplicas (HPA)\nService ClusterIP :8000", fillcolor="#d6e9ff"];
-    us  [label="Deployment user-service, 2 à 4 réplicas (HPA)\nService ClusterIP :8000", fillcolor="#d6e9ff"];
-    ts  [label="Deployment tournament-service, 2 à 4 réplicas (HPA)\nService ClusterIP :8000 (REST) et :50051 (gRPC)", fillcolor="#d6e9ff"];
-    sc  [label="CronJob scraper\n0 6 * * * Europe/Paris\nForbid, backoffLimit 0", fillcolor="#e2f5df"];
-    en  [label="Deployment entraineur, 1 réplique (Recreate)\nconsomme la liste evenements", fillcolor="#e2f5df"];
-    rd  [label="Deployment redis, 1 réplique\nService ClusterIP :6379", fillcolor="#fff3d6"];
+    fe  [label="Deployment frontend\n2 à 4 répliques (HPA)\nClusterIP :8000", fillcolor="#d6e9ff"];
+    us  [label="Deployment user-service\n2 à 4 répliques (HPA)\nClusterIP :8000", fillcolor="#d6e9ff"];
+    ts  [label="Deployment tournament-service\n2 à 4 répliques (HPA)\nClusterIP :8000 (REST)\net :50051 (gRPC)", fillcolor="#d6e9ff"];
+    sc  [label="CronJob scraper\n0 6 * * *\nEurope/Paris\nForbid", fillcolor="#e2f5df"];
+    en  [label="Deployment entraineur\n1 réplique (Recreate)\nliste evenements", fillcolor="#e2f5df"];
+    rd  [label="Deployment redis\n1 réplique (Recreate)\nClusterIP :6379", fillcolor="#fff3d6"];
 
-    my  [label="Deployment mysql, 1 réplique (Recreate)\nService ClusterIP :3306", fillcolor="#f8e1e7"];
+    my  [label="Deployment mysql\n1 réplique (Recreate)\nClusterIP :3306", fillcolor="#f8e1e7"];
     pvc [label="PVC mysql-data\n1 Gi, ReadWriteOnce", shape=cylinder, fillcolor="#f8e1e7"];
     cm  [label="ConfigMap mysql-initdb\n(user-db.sh, crée user_db)", shape=note, fillcolor="#ffffff"];
-    sec [label="Secret app-secrets\nmots de passe MySQL, JWT_SECRET, INTERNAL_TOKEN\n(secretKeyRef dans mysql, les deux services,\nle scraper ; l'entraîneur lit les comptes)", shape=note, fillcolor="#ffffff"];
+    sec [label="Secret app-secrets\nmots de passe MySQL,\nJWT_SECRET, INTERNAL_TOKEN\n(secretKeyRef)", shape=note, fillcolor="#ffffff"];
   }
 
   nav -> ctrl [label="HTTPS"];
@@ -46,6 +46,8 @@ digraph k8s {
   ts -> rd  [label="6379", color="#c05621", fontcolor="#c05621"];
   en -> rd  [label="6379", color="#c05621", fontcolor="#c05621"];
   my -> pvc [style=dashed];
-  cm -> my  [style=dashed];
-  sec -> my [style=dashed];
+  cm -> my  [style=dashed, constraint=false];
+  my -> cm [style=invis];
+  sec -> my [style=dashed, constraint=false];
+  my -> sec [style=invis];
 }
