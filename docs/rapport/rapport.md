@@ -99,7 +99,7 @@ Les captures de terminal des figures 1 et 7 datent de la version 1.0.1 ; les ver
 ![Schéma 3 : pipeline GitHub Actions](schemas/3-ci-cd.png)
 
 - **lint** : ruff (contrôle et format), `kubectl kustomize`, Trivy sur les manifestes rendus, `terraform fmt` et `validate`.
-- **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **233 tests** (117 `tournament-service`, dont 6 sur les événements, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.1.0`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
+- **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **234 tests** (118 `tournament-service`, dont 7 sur les événements, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.1.0`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
 - **deploy** : un cluster kind jetable reçoit `k8s/` et le contrôleur ingress-nginx, puis `k8s/smoke-test.sh` vérifie le tout.
 - **publish**, au tag `v*` seulement et avec `needs: [lint, test, deploy]` : `buildx` et QEMU construisent des images multi-architecture `amd64` et `arm64`, publiées sur Docker Hub.
 - **Dockerfiles** : `python:3.12-slim`, `uv sync --frozen` (installation reproductible d'après `uv.lock`), `USER nobody`.

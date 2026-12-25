@@ -6,6 +6,8 @@ metadata:
   name: redis
 spec:
   replicas: 1
+  strategy:
+    type: Recreate  # jamais deux Redis derrière le Service : un événement irait dans le pod qui s'arrête
   selector:
     matchLabels:
       app: redis

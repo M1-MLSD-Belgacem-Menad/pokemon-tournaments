@@ -16,6 +16,9 @@ from app import events, train
 
 # Secondes sans nouvel événement avant d'entraîner.
 CALME = int(os.environ.get("CALME", "30"))
+# Reprises d'un même lot après un arrêt pendant l'entraînement (mémoire dépassée, MySQL absent...) :
+# au-delà, le lot est abandonné, sinon l'entraîneur redémarrerait et replanterait sans fin.
+MAX_REPRISES = 3
 
 
 def wait_batch(r: redis.Redis, calme: int = CALME) -> list[str]:
@@ -25,6 +28,13 @@ def wait_batch(r: redis.Redis, calme: int = CALME) -> list[str]:
     sans nouvel événement. Sans aucun événement, l'attente continue.
     """
     batch = r.lrange(events.PROCESSING, 0, -1)
+    if batch and r.incr(events.ATTEMPTS) > MAX_REPRISES:
+        print(
+            f"lot de {len(batch)} événement(s) abandonné après {MAX_REPRISES} reprises",
+            file=sys.stderr,
+        )
+        r.delete(events.PROCESSING, events.ATTEMPTS)
+        batch = []
     while True:
         if event := r.blmove(events.READY, events.PROCESSING, calme, "RIGHT", "LEFT"):
             batch.append(event)
@@ -48,7 +58,7 @@ def handle(r: redis.Redis, calme: int = CALME) -> int:
     # Même en échec : réessayer sur les mêmes données échouerait pareil ; le prochain import relance.
     # Erreur MySQL pendant train.run() : le processus s'arrête, Kubernetes le relance et le lot,
     # resté dans `evenements:en-cours`, est repris.
-    r.delete(events.PROCESSING)
+    r.delete(events.PROCESSING, events.ATTEMPTS)
     print("entraînement terminé", flush=True)  # attendu par demo.sh
     return len(batch)
 

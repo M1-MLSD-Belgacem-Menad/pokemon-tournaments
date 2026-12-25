@@ -36,12 +36,12 @@ L'entraînement recalcule tout depuis la base : un événement traité deux fois
 
 | Cas | Effet |
 |---|---|
-| Redis arrêté pendant un import | L'import réussit (201) : le tournoi est en base, l'erreur est écrite dans les logs du `tournament-service`. Le modèle sera recalculé au prochain événement. |
+| Redis arrêté pendant un import | L'import réussit (201), avec une seule tentative de connexion (pas de nouvelles tentatives de redis-py) : le tournoi est en base, l'erreur est écrite dans les logs du `tournament-service`. Le modèle sera recalculé au prochain événement. |
 | Redis arrêté pendant que l'entraîneur attend | L'entraîneur réessaie toutes les 5 secondes ; les événements déjà dans Redis sont gardés (`appendonly`). |
-| Entraîneur arrêté (ou MySQL indisponible) pendant un entraînement | Le lot reste dans `evenements:en-cours` ; au redémarrage (Kubernetes ou `restart: unless-stopped`), l'entraîneur le reprend. |
+| Entraîneur arrêté (ou MySQL indisponible) pendant un entraînement | Le lot reste dans `evenements:en-cours` ; au redémarrage (Kubernetes ou `restart: unless-stopped`), l'entraîneur le reprend. Après 3 reprises du même lot (compteur `evenements:essais`), il l'abandonne : un lot qui fait toujours planter l'entraînement (mémoire dépassée, par exemple) ne bloque pas l'entraîneur sans fin. |
 | Un format échoue à l'entraînement | Son ancien modèle reste en base ; le lot est vidé, le prochain import relance. |
 
-Limites : une seule réplique Redis, avec un volume `emptyDir` sur Kubernetes (les événements en attente survivent à un redémarrage du conteneur, pas à la suppression du pod). Une liste ne sert qu'un consommateur : si un autre service voulait le même événement, il faudrait un Stream Redis avec groupes de consommateurs (ou RabbitMQ). Pas de mot de passe Redis : la NetworkPolicy `redis` n'ouvre le port 6379 qu'au `tournament-service` et à l'entraîneur (vérifié par le smoke test).
+Limites : une seule réplique Redis (stratégie `Recreate`), avec un volume `emptyDir` sur Kubernetes (les événements en attente survivent à un redémarrage du conteneur, pas à la suppression du pod). Une liste ne sert qu'un consommateur : si un autre service voulait le même événement, il faudrait un Stream Redis avec groupes de consommateurs (ou RabbitMQ). Pas de mot de passe Redis : la NetworkPolicy `redis` n'ouvre le port 6379 qu'au `tournament-service` et à l'entraîneur (vérifié par le smoke test).
 
 ## Tester avec redis-cli
 
@@ -56,4 +56,4 @@ kubectl -n pokemon exec deploy/redis -- redis-cli LPUSH evenements manuel
 kubectl -n pokemon logs -f deploy/entraineur
 ```
 
-Les tests automatiques sont dans `services/tournament-service/tests/test_events.py` (un événement par nouveau tournoi, aucun pour un tournoi déjà importé, import réussi sans Redis, un seul entraînement pour cinq imports, reprise d'un lot interrompu, événement écrit à la main). Le smoke test écrit un événement avec `redis-cli` et attend qu'il apparaisse dans les logs de l'entraîneur.
+Les tests automatiques sont dans `services/tournament-service/tests/test_events.py` (un événement par nouveau tournoi, aucun pour un tournoi déjà importé, import réussi sans Redis, un seul entraînement pour cinq imports, reprise d'un lot interrompu, abandon après 3 reprises, événement écrit à la main). Le smoke test écrit un événement avec `redis-cli` et attend qu'il apparaisse dans les logs de l'entraîneur.

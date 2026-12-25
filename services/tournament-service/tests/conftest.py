@@ -70,4 +70,4 @@ def db(client):
             cur.execute(f"TRUNCATE TABLE {table}")
         cur.execute("SET FOREIGN_KEY_CHECKS = 1")
     conn.close()
-    events.client().delete(events.READY, events.PROCESSING)
+    events.client().delete(events.READY, events.PROCESSING, events.ATTEMPTS)

@@ -75,3 +75,14 @@ def test_evenement_ecrit_a_la_main(r, monkeypatch):
     monkeypatch.setattr(entraineur.train, "run", lambda: runs.append(1) or False)
     r.lpush(events.READY, "test")
     assert entraineur.handle(r, calme=1) == 1 and runs == [1]
+
+
+def test_lot_abandonne_apres_trois_reprises(r, monkeypatch):
+    """Lot qui fait planter l'entraîneur à chaque fois (mémoire dépassée) : pas de boucle sans fin."""
+    runs = []
+    monkeypatch.setattr(entraineur.train, "run", lambda: runs.append(1) or False)
+    r.rpush(events.PROCESSING, "lot-qui-plante")
+    r.set(events.ATTEMPTS, entraineur.MAX_REPRISES)  # déjà repris 3 fois
+    r.lpush(events.READY, "suivant")
+    assert entraineur.handle(r, calme=1) == 1  # seul le nouvel événement
+    assert runs == [1] and not r.exists(events.PROCESSING, events.ATTEMPTS)

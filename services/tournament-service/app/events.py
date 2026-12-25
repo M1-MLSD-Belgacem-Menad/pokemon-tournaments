@@ -13,13 +13,20 @@ import sys
 import uuid
 
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 READY = "evenements"
 PROCESSING = "evenements:en-cours"
+ATTEMPTS = (
+    "evenements:essais"  # reprises du lot en cours après un arrêt de l'entraîneur
+)
 
 
-def client(timeout: float | None = None) -> redis.Redis:
+def client(timeout: float | None = None, retry: bool = True) -> redis.Redis:
+    """retry=False : une seule tentative (pas les 3 nouvelles tentatives par défaut de redis-py)."""
     return redis.Redis(
+        retry=None if retry else Retry(NoBackoff(), 0),
         host=os.environ.get("REDIS_HOST", "redis"),
         port=int(os.environ.get("REDIS_PORT", "6379")),
         socket_connect_timeout=2,
@@ -43,7 +50,8 @@ def publish(event: dict) -> bool:
     """Ajoute l'événement à la liste. Redis injoignable : message d'erreur, mais l'import reste réussi
     (le tournoi est déjà en base ; le modèle sera réentraîné au prochain événement)."""
     try:
-        client(timeout=2).lpush(READY, json.dumps(event))
+        # Une seule tentative : Redis absent ne doit pas ralentir chaque import de plusieurs secondes.
+        client(timeout=2, retry=False).lpush(READY, json.dumps(event))
         return True
     except redis.RedisError as e:
         print(
