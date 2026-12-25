@@ -434,9 +434,7 @@ def versus(
             except HTTPException as e:
                 if e.status_code != 404:
                     raise
-                ctx["no_model"] = (
-                    True  # le CronJob d'entraînement n'est pas encore passé
-                )
+                ctx["no_model"] = True  # l'entraîneur n'a pas encore créé de modèle
     return templates.TemplateResponse(request, "versus.html", ctx)
 
 
