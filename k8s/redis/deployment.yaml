@@ -1,0 +1,53 @@
+# Liste d'événements entre le tournament-service et l'entraîneur (docs/08-evenements.md).
+# Pas de mot de passe : seuls ces deux pods peuvent joindre le port 6379 (k8s/network-policies.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # jamais deux Redis derrière le Service : un événement irait dans le pod qui s'arrête
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      serviceAccountName: redis
+      automountServiceAccountToken: false
+      # Lancé directement sous l'utilisateur redis de l'image (999), comme MySQL : Pod Security « restricted ».
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: redis
+          image: redis:8.12-alpine
+          # appendonly : les événements en attente survivent à un redémarrage du conteneur (fichier dans /data).
+          # protected-mode no : sans mot de passe, Redis refuserait les connexions venues d'autres pods ;
+          # l'accès est limité par la NetworkPolicy. maxmemory : quelques Ko d'événements suffisent.
+          args: ["--appendonly", "yes", "--protected-mode", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: data, emptyDir: {} }

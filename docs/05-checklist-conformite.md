@@ -9,9 +9,10 @@
 - [x] T-13 Services écrits en Python
 - [x] T-04, T-15 Chaque service a un Dockerfile qui construit sans erreur (construits par la CI à chaque PR)
 - [x] T-05 Chaque image est publiée sur Docker Hub avec un tag de version (les quatre dépôts `belgacemmenad/pokemon-*` ont les étiquettes `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3` et `1.0.4`, publiées par la CI aux tags correspondants)
-- [x] T-05 Chaque service a un Deployment et un Service Kubernetes, appliqués sur minikube sans erreur : API et frontend en Deployment + Service, scraper et entraînement en CronJob sans Service (smoke test 27/27 sur minikube avec les images 1.0.1 le 1er déc. ; sur GKE : 19/19 le 18 nov. avec la version 0.8.0, 27/27 le 1er déc. avec la 1.0.1)
+- [x] T-05 Chaque service a un Deployment et un Service Kubernetes, appliqués sur minikube sans erreur : API et frontend en Deployment + Service, scraper en CronJob sans Service, entraîneur en Deployment sans Service (en 1.1.0 ; avant, CronJob) (smoke test 27/27 sur minikube avec les images 1.0.1 le 1er déc. ; sur GKE : 19/19 le 18 nov. avec la version 0.8.0, 27/27 le 1er déc. avec la 1.0.1)
 - [x] T-06 Une gateway (Ingress ou service mesh) route vers les services (HTTPS, HTTP redirigé, `/internal/` en 404, vérifié le 15 oct.)
 - [x] T-07 Deux services communiquent entre eux dans le cluster (frontend vers les deux API, scraper vers tournament-service)
+- [x] Palier 15 : un troisième service relié par une liste d'événements (Redis : le `tournament-service` publie `TournoiImporte`, l'`entraineur` consomme et réentraîne ; `tests/test_events.py`, smoke test ; version 1.1.0)
 - [x] T-08, T-14 MySQL tourne dans le cluster (ou dans un cloud) avec un volume persistant (données conservées après suppression du pod, 15 oct.)
 - [x] T-10 Sécurité : RBAC, et au moins un parmi mTLS, sécurisation du registre, HTTPS, outil de contrôle (RBAC avec un compte `lecteur` en lecture seule, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy en CI, jeton interne (REST et gRPC), limite de débit sur les deux chemins de connexion, permissions minimales de la CI, 2FA et jeton Repo Read & Write sur Docker Hub : captures `docker_2fa.png` et `docker_jetons.png`. mTLS non fait, justifié dans le rapport.)
 - [x] T-11 Déploiement cloud (bonus) : cluster GKE créé par Terraform, `k8s/smoke-test.sh` vert sur GKE (19/19 le 18 nov., 27/27 sur la version 1.0.1 le 1er déc.), captures `docs/rapport/gke-*.png`, cluster détruit ensuite
@@ -45,7 +46,7 @@
 - [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.0.4]**
 - [ ] L-06 Envoyé par mail à l'adresse de P26
 - [ ] L-07, L-08 Liens GitHub et Docker Hub renseignés dans le fichier de suivi « TPs / Evaluation projet »
-- [ ] D-02 Envoyé avant le **27 décembre 2026** (Master MLSD)
+- [ ] D-02 Envoyé avant le **3 janvier 2027** (Master MLSD ; le 27 décembre 2026 dans le premier sujet)
 - [x] D-05 Noms des deux membres du binôme dans le rapport et le README (Menad Acheraiou et Belgacem Smaali)
 
 ## Vérification « comme le correcteur » [Reco]

@@ -1,4 +1,4 @@
-"""Entraînement du modèle de matchup : python -m app.train (CronJob `entrainement`, docs/07-apprentissage.md).
+"""Entraînement du modèle de matchup : python -m app.train, lancé par l'entraîneur (app/entraineur.py, docs/07-apprentissage.md).
 
 Une ligne par match des tournois scrapés dont les deux équipes sont connues ; cible = le joueur 1 a gagné.
 Modèle en deux étages, sans constante :
@@ -405,7 +405,8 @@ def train_archetypes(conn, codes: dict[int, str]) -> None:
             )
 
 
-def main() -> None:
+def run() -> bool:
+    """Entraîne tous les formats ; True si un format a échoué (son ancien modèle reste en base)."""
     conn, failed = connect(), False
     try:
         with conn.cursor() as cur:
@@ -450,10 +451,13 @@ def main() -> None:
         train_archetypes(conn, codes)
     finally:
         conn.close()
-    if failed:
-        sys.exit(
-            1
-        )  # Job en échec visible dans kubectl ; l'ancien modèle du format reste en base
+    return failed
+
+
+def main() -> None:
+    # Commande en échec visible ; l'ancien modèle du format reste en base.
+    if run():
+        sys.exit(1)
 
 
 if __name__ == "__main__":

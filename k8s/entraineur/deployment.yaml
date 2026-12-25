@@ -1,0 +1,52 @@
+# Entraîneur : attend les événements TournoiImporte dans Redis et réentraîne le modèle de matchup et les
+# archétypes, une fois par lot d'imports (docs/08-evenements.md). Remplace l'ancien CronJob de 7 h :
+# le scraper de 6 h publie un événement par nouveau tournoi.
+# Réentraînement à la main : kubectl -n pokemon exec deploy/redis -- redis-cli LPUSH evenements manuel
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: entraineur
+spec:
+  replicas: 1  # un seul consommateur : un entraînement par lot
+  strategy:
+    type: Recreate  # jamais deux entraînements en même temps sur la même base
+  selector:
+    matchLabels:
+      app: entraineur
+  template:
+    metadata:
+      labels:
+        app: entraineur  # autorisé à joindre MySQL et Redis (k8s/network-policies.yaml)
+    spec:
+      serviceAccountName: tournament-service  # même image et même base, aucun droit Kubernetes
+      automountServiceAccountToken: false
+      enableServiceLinks: false  # sinon Kubernetes injecte REDIS_PORT=tcp://… (Service redis), lu comme un numéro de port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: entraineur
+          image: pokemon-tournament  # même image que l'API, autre commande
+          command: [".venv/bin/python", "-m", "app.entraineur"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          # SciPy et la matrice creuse des matchs : quelques dizaines de Mo pour 300 tournois.
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 1, memory: 512Mi }
+          env:
+            - name: REDIS_HOST
+              value: redis
+            - name: DB_HOST
+              value: mysql
+            - name: DB_NAME
+              value: tournament_db
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: TOURNAMENT_DB_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: TOURNAMENT_DB_PASSWORD }

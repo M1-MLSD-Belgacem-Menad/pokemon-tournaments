@@ -2,7 +2,7 @@
 # Lance l'application en une commande, avec les images Docker Hub de la version de k8s/kustomization.yaml.
 # Usage : ./demo.sh compose    -> Docker Compose, puis http://localhost:8080
 #         ./demo.sh minikube   -> cluster minikube « pokemon-demo », smoke test, puis https://pokemon.local
-#         ./demo.sh plus [N]   -> importe les N derniers tournois (50 par défaut) dans ce qui tourne, puis réentraîne
+#         ./demo.sh plus [N]   -> importe les N derniers tournois (50 par défaut) dans ce qui tourne, puis attend l'entraînement
 #         ./demo.sh stop       -> arrête et supprime ce que le script a lancé (le .env est gardé)
 # Linux, macOS, ou Windows depuis Git Bash (bash demo.sh compose). Prérequis : Docker, openssl ;
 # pour minikube : minikube, kubectl et curl.
@@ -50,11 +50,35 @@ services:
   user-service: { image: $HUB/pokemon-user:$VERSION, pull_policy: always }
   frontend: { image: $HUB/pokemon-frontend:$VERSION, pull_policy: always }
   scraper: { image: $HUB/pokemon-scraper:$VERSION, pull_policy: always }
-  entrainement: { image: $HUB/pokemon-tournament:$VERSION, pull_policy: always }
+  entraineur: { image: $HUB/pokemon-tournament:$VERSION, pull_policy: always }
 EOF
   fi
   docker compose -p "$PROJET" -f docker-compose.yml -f "$images" "$@"
 }
+
+# Le modèle est réentraîné par l'entraîneur, à partir des événements Redis publiés à chaque nouveau tournoi
+# importé. On attend la ligne « entraînement terminé » de plus qu'avant l'import (10 min au plus).
+# Un événement « demo » est ajouté à la main : entraînement garanti même si aucun tournoi n'était nouveau.
+# attendre_entrainement <commande qui écrit dans Redis...> -- <commande qui affiche les logs de l'entraîneur...>
+termines() { "$@" 2>/dev/null | grep -c "entraînement terminé" || true; }
+attendre_entrainement() {
+  local redis=() avant
+  while [ "$1" != -- ]; do redis+=("$1"); shift; done
+  shift
+  avant=$(termines "$@")
+  "${redis[@]}" LPUSH evenements demo >/dev/null
+  echo "== Entraînement du modèle par l'entraîneur (événements Redis), environ 1 min"
+  for _ in $(seq 120); do
+    if [ "$(termines "$@")" -gt "$avant" ]; then "$@" 2>/dev/null | grep -v "^$" | tail -3; return; fi
+    sleep 5
+  done
+  echo "Entraînement non terminé après 10 min : voir les logs de l'entraîneur" >&2
+  exit 1
+}
+redis_compose() { dc exec -T redis redis-cli "$@"; }
+logs_compose() { dc logs --no-log-prefix entraineur; }
+redis_k8s() { kubectl -n pokemon exec deploy/redis -- redis-cli "$@"; }
+logs_k8s() { kubectl -n pokemon logs deploy/entraineur; }
 
 compose() {
   besoin docker openssl
@@ -63,13 +87,12 @@ compose() {
   dc up -d --wait
   echo "== Import des tournois (scraper)"
   dc run --rm scraper
-  echo "== Entraînement du modèle de matchup"
-  dc run --rm entrainement
+  attendre_entrainement redis_compose -- logs_compose
   echo
   echo "Prêt : http://localhost:8080   (plus de tournois : ./demo.sh plus ; arrêt : ./demo.sh stop)"
 }
 
-# Lance un Job à partir d'un CronJob, attend sa fin (réussite ou échec) et affiche la fin de ses logs.
+# Lance un Job à partir d'un CronJob (le scraper), attend sa fin (réussite ou échec) et affiche la fin de ses logs.
 # job <cronjob> [VAR=valeur...] : variables d'environnement changées pour ce Job seulement.
 job() {
   local cj=$1 j="job/$1-manuel"
@@ -106,9 +129,9 @@ minikube_() {
   kubectl -n pokemon wait --for=condition=available deployment --all --timeout=600s
   echo "== Vérifications"
   bash k8s/smoke-test.sh
-  echo "== Import des tournois (scraper) puis entraînement"
+  echo "== Import des tournois (scraper)"
   job scraper
-  job entrainement
+  attendre_entrainement redis_k8s -- logs_k8s
   echo
   echo "Prêt. Pour ouvrir https://pokemon.local (certificat auto-signé à accepter) :"
   if [ "$(uname -s)" = Linux ]; then
@@ -130,16 +153,15 @@ plus() {
   if [ -n "$(docker compose -p "$PROJET" ps -q 2>/dev/null)" ]; then
     echo "== Import des $n derniers tournois (Compose)"
     SCRAPE_LIMIT=$n dc run --rm scraper
-    echo "== Entraînement du modèle de matchup"
-    dc run --rm entrainement
+    attendre_entrainement redis_compose -- logs_compose
   elif command -v minikube >/dev/null && minikube -p "$PROFIL" status >/dev/null 2>&1; then
     kubectl config use-context "$PROFIL" >/dev/null
     echo "== Import des $n derniers tournois (minikube)"
     job scraper "SCRAPE_LIMIT=$n"
-    job entrainement
+    attendre_entrainement redis_k8s -- logs_k8s
   else
     echo "Rien de lancé par ce script : d'abord ./demo.sh compose ou ./demo.sh minikube." >&2
-    echo "(Compose lancé à la main : SCRAPE_LIMIT=$n docker compose run --rm scraper, puis docker compose run --rm entrainement)" >&2
+    echo "(Compose lancé à la main : SCRAPE_LIMIT=$n docker compose run --rm scraper ; l'entraîneur réentraîne ensuite)" >&2
     exit 1
   fi
   echo "Fait : recharger la page."

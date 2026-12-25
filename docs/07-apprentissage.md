@@ -140,20 +140,21 @@ Blocs d'équipe ajoutés à l'Elo, écart de log-loss sur le test (positif = pir
 
 **Winrates.** Sur les 233 Pokémon joués en M-C, 81 ont moins de 30 matchs et portent le badge « peu de données ». Aucun n'est plus affiché à « 100 % » sans intervalle. Les Pokémon les plus joués ont des intervalles d'environ ±1,3 point (Rillaboom : 49,0 %, entre 47,7 et 50,3 %, sur 5 776 matchs).
 
-**Coût.** L'entraînement complet (lecture, Elo, choix de C, test, bootstrap, réentraînement) prend quelques secondes. La limite mémoire du CronJob est de 512 Mo.
+**Coût.** L'entraînement complet (lecture, Elo, choix de C, test, bootstrap, réentraînement) prend quelques secondes. La limite mémoire de l'entraîneur est de 512 Mo.
 
 ### Stockage et réentraînement
 
 Le modèle est linéaire : il tient dans une table de poids (`matchup_weight`) et une ligne de métriques (`matchup_model`) par format, avec la log-loss du niveau seul, l'intervalle de Δ et le nombre de tournois de test (migration 013, qui supprime les modèles entraînés avant elle : le prochain entraînement les recrée). L'API prédit en additionnant des poids lus en base. NumPy et SciPy ne servent qu'à l'entraînement, qui tourne dans la même image Docker que le tournament-service avec une autre commande. Si l'optimisation ne converge pas, le format est signalé en erreur et l'ancien modèle reste en base.
 
-En Kubernetes, le CronJob `entrainement` (`k8s/tournament/cronjob-entrainement.yaml`) réentraîne chaque jour à 7 h, une heure après le scraper. Chaque format est remplacé dans une transaction : l'API ne lit jamais un modèle à moitié écrit, et les deux répliques du tournament-service voient le même modèle sans volume partagé. Le pod du CronJob a le label `app: entrainement`, autorisé à joindre MySQL par la NetworkPolicy.
+L'entraîneur (`k8s/entraineur/deployment.yaml`, service `entraineur` de Compose) réentraîne après chaque lot de tournois importés, à partir des événements Redis ([08-evenements.md](08-evenements.md)). Avant la version 1.1.0, c'était un CronJob à 7 h. Chaque format est remplacé dans une transaction : l'API ne lit jamais un modèle à moitié écrit, et les deux répliques du tournament-service voient le même modèle sans volume partagé. Le pod a le label `app: entraineur`, autorisé à joindre MySQL et Redis par la NetworkPolicy.
 
 ```bash
-# Kubernetes : lancer un entraînement sans attendre 7 h
-kubectl -n pokemon create job --from=cronjob/entrainement entrainement-manuel
-kubectl -n pokemon logs job/entrainement-manuel
+# Kubernetes : relancer un entraînement en écrivant un événement à la main
+kubectl -n pokemon exec deploy/redis -- redis-cli LPUSH evenements manuel
+kubectl -n pokemon logs -f deploy/entraineur
 # Docker Compose
-docker compose run --rm entrainement
+docker compose exec redis redis-cli LPUSH evenements manuel
+docker compose logs -f entraineur
 ```
 
 Sortie sur les données du 10 novembre :
@@ -258,7 +259,7 @@ Code : `find_archetypes`, `kmeans` et `train_archetypes` dans `app/train.py` (en
 - **Reconnaître l'équipe en cours** : poids d'un Pokémon pour un archétype = IDF × coordonnée du centre. Le score d'une équipe est la somme des poids de ses Pokémon, calculée en SQL (`SUM … GROUP BY`) : l'API n'a pas besoin de NumPy. Si le meilleur score est le groupe « divers », le créateur n'affiche pas d'archétype.
 - **Top 8** : place ≤ 8, compté seulement dans les tournois d'au moins 32 joueurs.
 
-Le CronJob `entrainement` calcule les archétypes chaque jour à 7 h après le modèle de matchs, pour chaque format d'au moins 500 équipes, et remplace ceux du format dans une transaction. Sur les 92 tournois : 0,3 seconde.
+L'entraîneur calcule les archétypes après le modèle de matchs, pour chaque format d'au moins 500 équipes, et remplace ceux du format dans une transaction. Sur les 92 tournois : 0,3 seconde.
 
 Routes : `GET /api/archetypes?format=` (liste, avec winrate, top 8 et intervalles de Wilson, Pokémon les plus joués) et `GET /api/archetypes/match?format=&pokemon=…` (archétype le plus proche, le suivant, et `indicative` sous trois Pokémon).
 

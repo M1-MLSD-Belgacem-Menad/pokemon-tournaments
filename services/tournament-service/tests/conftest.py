@@ -13,12 +13,16 @@ for key, default in {
     "NAME": "tournament_test",
 }.items():
     os.environ[f"DB_{key}"] = os.environ.get(f"TEST_DB_{key}", default)
+# Redis jetable pour les événements : redis-server en local, le service `redis` en CI.
+os.environ["REDIS_HOST"] = os.environ.get("TEST_REDIS_HOST", "127.0.0.1")
+os.environ["REDIS_PORT"] = os.environ.get("TEST_REDIS_PORT", "6379")
 os.environ["JWT_SECRET"] = "cle-de-test-" + "x" * 32
 INTERNAL_TOKEN = os.environ["INTERNAL_TOKEN"] = "jeton-interne-" + "y" * 32
 os.environ["GRPC_PORT"] = (
     "0"  # port libre : pas de conflit avec un service lancé à côté
 )
 
+from app import events
 from app.db import connect
 from app.main import app
 
@@ -66,3 +70,4 @@ def db(client):
             cur.execute(f"TRUNCATE TABLE {table}")
         cur.execute("SET FOREIGN_KEY_CHECKS = 1")
     conn.close()
+    events.client().delete(events.READY, events.PROCESSING, events.ATTEMPTS)
