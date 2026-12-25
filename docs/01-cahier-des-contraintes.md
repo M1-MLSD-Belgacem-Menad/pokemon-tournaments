@@ -107,7 +107,7 @@ Aucune soutenance ni démonstration orale n'est mentionnée.
 | ID | Critère | Source |
 |---|---|---|
 | B-01 | Critères **par ordre décroissant d'importance** : 1) intégration complète d'un maximum de technologies (web services, Docker, Kubernetes…) ; 2) codage ; 3) fonctionnalités ; 4) présentation (front office, CSS). | P26 |
-| B-02 | Paliers indicatifs : un service local avec Docker + Docker Hub + Deployment + Service Kubernetes = **10/20** ; + gateway = **12/20** ; + second service relié = **14/20** ; + base de données = **16/20** ; + sécurisation du cluster = **18/20** ; + cloud et/ou sécurité = **20/20**. | P26 |
+| B-02 | Paliers indicatifs : un service local avec Docker + Docker Hub + Deployment + Service Kubernetes = **10/20** ; + gateway = **12/20** ; + second service relié = **14/20** ; + troisième service relié par une liste d'événements = **15/20** (ajouté dans le sujet mis à jour) ; + base de données = **16/20** ; + sécurisation du cluster = **18/20** ; + cloud et/ou sécurité = **20/20**. | P26 |
 | B-03 | gRPC en bonus. | P26 |
 | B-04 | Le correcteur jugera la qualité technique, pas la pertinence des synergies Pokémon. | PLAN |
 | B-05 | Évaluation globale du cours : projet en binôme, badges Google (individuel), contrôle continu sur GitHub, devoir écrit. Pondérations non indiquées. | PROG |

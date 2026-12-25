@@ -44,7 +44,7 @@ Exemples : `feat(scraper): extraire le top 16 d'une page de tournoi`, `ci: publi
 
 `.github/workflows/ci.yml` :
 
-1. À chaque PR et push sur `main` : installation, lint (`ruff check` et `ruff format --check`), tests (`pytest`) pour chaque service.
+1. À chaque PR et push sur `main` : installation, lint (`ruff check` et `ruff format --check`), tests (`pytest`) et construction de l'image pour chaque service, contrôle des manifestes et des images par Trivy, `terraform validate`, puis déploiement sur un cluster kind jetable et `k8s/smoke-test.sh`.
 2. Au push d'un tag `v*` : construction des images et publication sur Docker Hub (identifiants dans les **secrets GitHub**, jamais dans le dépôt).
 
 ## 6. Code Python
@@ -63,7 +63,7 @@ Exemples : `feat(scraper): extraire le top 16 d'une page de tournoi`, `ci: publi
 - `pytest` + `TestClient` de FastAPI.
 - Chaque route a au moins un test de cas nominal et un test d'erreur.
 - Le scraper est testé sur des réponses JSON enregistrées (Limitless, PokéAPI), **jamais** sur les sites réels.
-- Les tests qui touchent la base utilisent une base MySQL jetable (service `mysql` dans la CI).
+- Les tests qui touchent la base utilisent une base MySQL jetable, et ceux du `tournament-service` aussi un Redis jetable (services `mysql` et `redis` dans la CI).
 - Une PR qui casse un test n'est pas fusionnée ; on ne désactive pas un test pour passer.
 
 ## 8. Documentation

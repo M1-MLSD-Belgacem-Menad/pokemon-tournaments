@@ -2,7 +2,7 @@
 
 ## 1. Résumé et liens
 
-L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur) récupérés chaque jour par un scraper, enrichit les Pokémon (types, statistiques, attaques, talents, objets, sprites), permet de saisir un tournoi local après connexion et propose un créateur d'équipe limité aux Pokémon légaux, avec winrates par matchup et par paire. Elle tourne en quatre services Python, plus un entraîneur relié par des événements Redis, sur Kubernetes (minikube, puis GKE créé par Terraform).
+L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur) récupérés chaque jour par un scraper, enrichit les Pokémon (types, statistiques, attaques, talents, objets, sprites), permet de saisir un tournoi local après connexion et propose un créateur d'équipe limité aux Pokémon légaux, avec winrates par matchup et par paire. Elle tourne en quatre services Python, plus un entraîneur relié par des événements Redis, sur Kubernetes (minikube ; déployée aussi sur GKE, créé par Terraform, jusqu'à la version 1.0.1).
 
 | | |
 |---|---|
@@ -34,7 +34,7 @@ Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur pr
 
 - **gRPC pour l'import interne, REST pour le navigateur.** L'import d'un tournoi est un gros message structuré, envoyé par un seul client connu : un contrat Protocol Buffers (proto3) typé et un RPC unaire `Import` valent mieux qu'un JSON non vérifié. Le navigateur, lui, parle HTTP et JSON, donc REST. Les messages gRPC acceptés par le serveur vont jusqu'à 64 Mo (la limite par défaut de 4 Mo est trop basse pour un gros tournoi).
 - **Une base par service, une seule instance MySQL.** Chaque service a son schéma (`tournament_db`, `user_db`) et un compte MySQL limité à ce schéma. Il n'existe aucune clé étrangère entre les deux bases : `created_by` et `user_id` sont des références logiques (migrations 008 et 009). Une seule instance économise la mémoire d'un minikube de 4 Go.
-- **JWT sans état.** Le `user-service` signe un JWT HS256 (claims `sub` et `exp`, validité de 24 h) ; le `tournament-service` le valide localement avec la clé partagée, sans appel réseau. Contrepartie : un JWT émis reste valable jusqu'à son expiration, il n'y a pas de révocation.
+- **JWT sans état.** Le `user-service` signe un JWT HS256 (claims `sub`, `username`, `iat` et `exp`, validité de 24 h) ; le `tournament-service` le valide localement avec la clé partagée, sans appel réseau. Contrepartie : un JWT émis reste valable jusqu'à son expiration, il n'y a pas de révocation.
 - **Ingress plutôt qu'un service mesh.** Un mesh (Istio, Linkerd) apporterait le mTLS entre services, mais ajoute un proxy par pod et un plan de contrôle, trop lourds pour la mémoire disponible. Le mTLS n'est donc pas fait. Son absence est compensée (sans chiffrement) par des NetworkPolicy en refus par défaut avec des listes blanches, et par un jeton interne sur les routes `/internal/*` et sur l'appel gRPC.
 
 **Flux de bout en bout**
@@ -104,7 +104,7 @@ Les figures 1 et 7 datent de la version 1.0.1, la figure 8 de la 0.8.0. Depuis, 
 ![Schéma 3 : pipeline GitHub Actions](schemas/3-ci-cd.png)
 
 - **lint** : ruff (contrôle et format), `kubectl kustomize`, Trivy sur les manifestes rendus, `terraform fmt` et `validate`.
-- **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **234 tests** (118 `tournament-service`, dont 7 sur les événements, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.1.0`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
+- **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **234 tests** (118 `tournament-service`, dont 7 sur les événements, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.1.1`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
 - **deploy** : un cluster kind jetable reçoit `k8s/` et le contrôleur ingress-nginx, puis `k8s/smoke-test.sh` vérifie le tout.
 - **publish**, au tag `v*` seulement et avec `needs: [lint, test, deploy]` : `buildx` et QEMU construisent des images multi-architecture `amd64` et `arm64`, publiées sur Docker Hub.
 - **Dockerfiles** : `python:3.12-slim`, `uv sync --frozen` (installation reproductible d'après `uv.lock`), `USER nobody`.

@@ -38,12 +38,13 @@ Liens : [Release v1.1.1](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tourn
 | Base de données | MySQL | Plan de projet |
 | Conteneurs | Docker, Docker Compose | Sujet et plan |
 | Orchestration | Kubernetes (minikube), Ingress | Sujet (imposé) |
+| Événements | Redis (liste) | Sujet (palier 15) |
 | Scraping | requests (API JSON de Limitless) | Plan : scraping Python ; bibliothèque = recommandation |
 | Versioning, CI | GitHub, GitHub Actions | Plan : GitHub ; Actions = recommandation |
 
 ## Architecture en bref
 
-Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Après chaque nouveau tournoi importé, le `tournament-service` publie un événement `TournoiImporte` dans une liste Redis ; l'`entraineur` (même image que le `tournament-service`, autre commande) le lit et recalcule le modèle de matchs et les archétypes, une fois par lot d'imports. Détails dans [08-evenements.md](docs/08-evenements.md). Détails dans [02-architecture.md](docs/02-architecture.md).
+Trois services Python et un frontend derrière une gateway Ingress : `tournament-service` (tournois, Pokémon, statistiques), `user-service` (comptes, JWT), `scraper` (CronJob qui alimente le `tournament-service` par gRPC), `frontend` (pages HTML). Un serveur MySQL avec un schéma par service. Après chaque nouveau tournoi importé, le `tournament-service` publie un événement `TournoiImporte` dans une liste Redis ; l'`entraineur` (même image que le `tournament-service`, autre commande) le lit et recalcule le modèle de matchs et les archétypes, une fois par lot d'imports. Détails dans [02-architecture.md](docs/02-architecture.md) et [08-evenements.md](docs/08-evenements.md).
 
 ## Démarrage rapide (une commande)
 
@@ -196,7 +197,7 @@ Pour tester des images construites en local sans passer par Docker Hub : `miniku
 - Pod Security Admission en profil `restricted` sur le namespace (`k8s/namespace.yaml`) : l'API refuse tout pod qui tournerait en root, avec élévation de privilèges, capacités Linux ou sans profil seccomp.
 - Tous les conteneurs sans root (`nobody`, `mysql` pour MySQL, `redis` pour Redis), avec un système de fichiers racine en lecture seule. MySQL n'écrit que dans son volume et dans trois dossiers temporaires (`emptyDir`).
 - Requêtes et limites de CPU et de mémoire sur chaque conteneur, calées sur l'usage mesuré (commentaires dans les manifestes).
-- Un ServiceAccount par service, sans aucun droit sur l'API Kubernetes (aucun service ne l'appelle) et sans jeton monté ; un compte `lecteur` (Role en lecture seule sur les pods, leurs logs, les services et les déploiements, pas les secrets) illustre le moindre privilège pour un humain ou un outil de supervision (`k8s/rbac.yaml`).
+- Un ServiceAccount par service (l'entraîneur partage celui du `tournament-service`), sans aucun droit sur l'API Kubernetes (aucun service ne l'appelle) et sans jeton monté ; un compte `lecteur` (Role en lecture seule sur les pods, leurs logs, les services et les déploiements, pas les secrets) illustre le moindre privilège pour un humain ou un outil de supervision (`k8s/rbac.yaml`).
 - Routes `/internal/*` et appel gRPC `Import` du `tournament-service` fermés par un jeton (`INTERNAL_TOKEN`, en-tête `X-Internal-Token` en REST, métadonnée `x-internal-token` en gRPC, comparaison à temps constant), en plus de l'Ingress qui n'expose pas `/internal/`. La NetworkPolicy limite le port gRPC au scraper, mais elle n'est appliquée qu'avec un réseau qui la gère (Calico sur minikube) : le jeton protège même sans.
 - Connexion limitée à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 requêtes de plus (Ingress `gateway-auth`, annotations `limit-rpm` et `limit-burst-multiplier` d'ingress-nginx), au-delà 503 ; la limite couvre `POST /api/auth/login` et la page `/login` du frontend, qui appelle le même service, avec un compteur commun.
 - NetworkPolicy (`k8s/network-policies.yaml`) : tout trafic entrant est refusé, sauf MySQL depuis le `tournament-service`, le `user-service` et l'`entraineur`, Redis depuis le `tournament-service` et l'`entraineur`, le `tournament-service` depuis le frontend, le scraper et l'Ingress, le `user-service` depuis le frontend et l'Ingress, le frontend depuis l'Ingress.
@@ -217,11 +218,11 @@ curl -k -X POST https://pokemon.local/internal/import
 kubectl -n pokemon exec deploy/frontend -- .venv/bin/python -c "import socket; socket.create_connection(('tournament-service', 50051), timeout=3)"
 ```
 
-Les mêmes vérifications, plus les routes de la gateway (HTTPS, redirection du HTTP, `/internal/` fermé, limite de débit de la connexion), en une commande et sans fichier hosts ni tunnel : `k8s/smoke-test.sh` (sous Windows, avec Git Bash : `bash k8s/smoke-test.sh`). Il marche sur n'importe quel cluster visé par `kubectl` (minikube, GKE) et renvoie un code d'erreur si une vérification échoue. La CI le lance à chaque PR sur un cluster kind jetable (job `deploy`).
+Les mêmes vérifications, plus les routes de la gateway (HTTPS, redirection du HTTP, `/internal/` fermé, limite de débit de la connexion), les HorizontalPodAutoscaler et les événements Redis, en une commande et sans fichier hosts ni tunnel : `k8s/smoke-test.sh` (sous Windows, avec Git Bash : `bash k8s/smoke-test.sh`). Il marche sur n'importe quel cluster visé par `kubectl` (minikube, GKE) et renvoie un code d'erreur si une vérification échoue. La CI le lance à chaque PR sur un cluster kind jetable (job `deploy`).
 
 ## Déploiement sur GKE (Terraform)
 
-Palier « cloud » : `infra/gke/` crée un cluster Google Kubernetes Engine avec Terraform, puis on y applique **les mêmes manifestes** que sur minikube. Seul le cluster change : les NetworkPolicy sont appliquées par Dataplane V2 (à la place de Calico), et la gateway reçoit une IP publique (Service `LoadBalancer`).
+Palier « cloud » : `infra/gke/` crée un cluster Google Kubernetes Engine avec Terraform, puis on y applique **les mêmes manifestes** que sur minikube. Seul le cluster change : les NetworkPolicy sont appliquées par Dataplane V2 (à la place de Calico), et la gateway reçoit une IP publique (Service `LoadBalancer`). Dernière version testée sur GKE : la 1.0.1 (1er décembre, smoke test 27/27). L'autoscaling, Redis et l'entraîneur, ajoutés ensuite, sont vérifiés sur minikube et sur kind (CI).
 
 Il faut un projet Google Cloud avec la facturation activée (crédits d'essai ou des labs), et les images de la version de `k8s/kustomization.yaml` publiées sur [Docker Hub](#publier-une-version). Coût indicatif : trois nœuds `e2-medium`, un équilibreur de charge et des disques, soit environ 0,15 $ de l'heure (moins de 1 $ pour une séance de captures). Avec deux nœuds, les pods système de GKE laissent trop peu de CPU et des pods restent en `Pending`. Le plan de contrôle d'un cluster zonal est couvert par le crédit mensuel gratuit de GKE. **Détruire le cluster après les captures** : tant qu'il tourne, l'application est joignable par l'adresse publique de l'équilibreur (limité à votre adresse IP, voir plus bas).
 
@@ -254,7 +255,7 @@ terraform output -raw kubectl_credentials | Invoke-Expression   # kubectl vise m
 cd ..\..
 ```
 
-`terraform init` crée `infra/gke/.terraform.lock.hcl` (versions exactes des fournisseurs) : le committer.
+`infra/gke/.terraform.lock.hcl` (versions exactes des fournisseurs) est déjà versionné : ne le committer de nouveau que si `terraform init` le modifie.
 
 La gateway : le même contrôleur ingress-nginx que l'addon de minikube, en version figée. Le projet ingress-nginx a arrêté sa maintenance en 2026 ; on limite donc l'équilibreur de charge à sa propre adresse IP.
 
@@ -328,7 +329,7 @@ Les pages du frontend (menu en haut) :
 3. **Face-à-face** (`/versus`) : probabilité de victoire d'une équipe contre une autre à niveau de joueur égal, d'après le modèle entraîné par l'`entraineur`. Tant qu'aucun entraînement n'a eu lieu, la page l'indique.
 4. **Inscription** et **Connexion** (`/register`, `/login`), puis **Saisir un tournoi** (`/tournaments/new`) : « vainqueur seul » ou « top 16 », avec joueurs et Pokémon ; le format et les Pokémon doivent déjà être connus de la base.
 
-Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs (3 tournois et 200 matchs du format au moins) et les archétypes (500 équipes au moins) demandent assez de données : l'`entraineur` les recalcule après chaque import, et `./demo.sh plus` pour importer davantage de tournois. Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche un avertissement.
+Sans tournoi importé, les pages sont vides : lancer d'abord le scraper. Le modèle de matchs (3 tournois et 200 matchs du format au moins) et les archétypes (500 équipes au moins) demandent assez de données : l'`entraineur` les recalcule après chaque import, et `./demo.sh plus` pour importer davantage de tournois. Avec peu de tournois, les winrates portent le badge « peu de données » et la page Face-à-face affiche en général un avertissement.
 
 ## Tests
 
