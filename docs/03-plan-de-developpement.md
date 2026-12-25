@@ -57,25 +57,25 @@ Les labs Google (L-03, L-04) sont individuels et indépendants du code : **[Reco
 - [x] Choisir la source : API JSON de play.limitlesstcg.com.
 - [x] Enregistrer des réponses réelles de l'API dans `services/scraper/tests/fixtures/`.
 - [x] `parse_standings()` et `parse_pairings()` testés sur ces fichiers.
-- [ ] Migration 001 ; `POST /internal/import` transactionnel et idempotent (même `source_url` = pas de doublon).
-- [ ] `GET /api/tournaments`, `GET /api/tournaments/{id}`.
-- [ ] Pages frontend : liste des tournois, détail avec top 16 et équipes.
-- [ ] Enrichissement, dans l'ordre de F-02 : types, attaques, talents, objets, statistiques (une migration et une issue chacun).
+- [x] Migration 001 ; `POST /internal/import` transactionnel et idempotent (même `source_url` = pas de doublon).
+- [x] `GET /api/tournaments`, `GET /api/tournaments/{id}`.
+- [x] Pages frontend : liste des tournois, détail avec top 16 et équipes.
+- [x] Enrichissement, dans l'ordre de F-02 : types, attaques, talents, objets, statistiques (une migration chacun, 003 à 007).
 
 ### Étape 2 : espace utilisateur
 
-- [ ] Migration `user_db` 001 ; `register`, `login`, `me`.
-- [ ] Mots de passe hachés, JWT signé, clé dans un Secret.
-- [ ] Vérification du JWT dans `tournament-service`.
-- [ ] Formulaire de saisie : choix du niveau de détail, validation (classements contigus, 6 Pokémon max par équipe).
-- [ ] Tests : inscription en double refusée, connexion échouée, écriture sans jeton refusée (401).
+- [x] Migration `user_db` 001 ; `register`, `login`, `me`.
+- [x] Mots de passe hachés, JWT signé, clé dans un Secret.
+- [x] Vérification du JWT dans `tournament-service`.
+- [x] Formulaire de saisie : choix du niveau de détail, validation (classements contigus, 6 Pokémon max par équipe).
+- [x] Tests : inscription en double refusée, connexion échouée, écriture sans jeton refusée (401).
 
 ### Étape 3 : créateur d'équipes
 
-- [ ] Définir le format courant et sa liste de Pokémon légaux (calculée depuis les tournois scrapés du format le plus récent).
-- [ ] Écran de construction limité aux Pokémon légaux (contrôle aussi côté API).
-- [ ] Requêtes de statistiques et tests sur un jeu de données connu.
-- [ ] Sauvegarde d'équipes par utilisateur.
+- [x] Définir le format courant et sa liste de Pokémon légaux (calculée depuis les tournois scrapés du format le plus récent).
+- [x] Écran de construction limité aux Pokémon légaux (contrôle aussi côté API).
+- [x] Requêtes de statistiques et tests sur un jeu de données connu.
+- [x] Sauvegarde d'équipes par utilisateur.
 
 ## Rapport final (L-02, L-05)
 

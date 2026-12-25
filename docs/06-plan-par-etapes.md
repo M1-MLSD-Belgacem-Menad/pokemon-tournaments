@@ -31,7 +31,7 @@ Ce sont des choix par défaut, les plus simples. Chacun se change facilement.
 
 ---
 
-## Étape 1 : socle du dépôt (S1, 14–20 oct.) — prête à démarrer
+## Étape 1 : socle du dépôt (S1, 14–20 oct.)
 
 **Résultat attendu** : un dépôt organisé et un premier service qui démarre en conteneur à côté de MySQL, testé par la CI.
 
