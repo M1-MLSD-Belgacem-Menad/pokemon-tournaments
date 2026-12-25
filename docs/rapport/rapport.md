@@ -86,13 +86,13 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 
 ![Figure 4 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
 
-Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (38 depuis la version 1.1.0, qui ajoute Redis et l'entraîneur ; 30 sur 30 sur minikube avec les images 1.0.4, dont les trois vérifications des HPA ; 27 sur 27 en 1.0.1, avant l'autoscaling) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé, et un événement écrit avec `redis-cli` qui doit apparaître dans les logs de l'entraîneur.
+Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (38 sur 38 sur un minikube neuf avec les images 1.1.0 de Docker Hub, Redis et entraîneur compris ; 30 sur 30 en 1.0.4, avant Redis ; 27 sur 27 en 1.0.1, avant l'autoscaling) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé, et un événement écrit avec `redis-cli` qui doit apparaître dans les logs de l'entraîneur.
 
-![Figure 5 : smoke test sur minikube, 30 vérifications sur 30 (images 1.0.4, 2 décembre)](minikube-smoke-test.png)
+![Figure 5 : smoke test sur minikube, 38 vérifications sur 38 (images 1.1.0, 25 décembre)](minikube-smoke-test.png)
 
 Chaque ligne du smoke test commence par « ok » quand le résultat attendu est obtenu : ouvert pour un flux autorisé, bloqué pour un flux interdit (frontend vers MySQL et vers le port gRPC 50051, par exemple), refusé pour une lecture de secret par un compte de service.
 
-Les captures de terminal des figures 1 et 7 datent de la version 1.0.1 ; les versions suivantes n'ont pas changé ce qu'elles montrent, à part les trois HorizontalPodAutoscaler ajoutés en 1.0.3 (figures 2 et 5). La figure 8 date de la version 0.8.0, avant l'Ingress `gateway-auth` (limite de débit, ajouté le 1er décembre en 1.0.0) : elle ne montre que l'Ingress `gateway`, les deux apparaissent sur la figure 1.
+Les captures de terminal des figures 1 et 7 datent de la version 1.0.1 ; les versions suivantes n'ont pas changé ce qu'elles montrent, à part les trois HorizontalPodAutoscaler ajoutés en 1.0.3 (figures 2 et 5), puis Redis et l'entraîneur, qui remplace depuis la 1.1.0 le CronJob `entrainement` visible sur les figures 1 et 8 (figure 5). La figure 8 date de la version 0.8.0, avant l'Ingress `gateway-auth` (limite de débit, ajouté le 1er décembre en 1.0.0) : elle ne montre que l'Ingress `gateway`, les deux apparaissent sur la figure 1.
 
 ## 5. CI/CD et qualité
 
@@ -200,7 +200,7 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 | 10 | Un service, un Dockerfile, une image Docker Hub, un Deployment et un Service | Quatre services avec Dockerfile, images publiées par la CI, Deployment et Service par service (CronJob pour le scraper) | figures 1 et 6, `services/*/Dockerfile` |
 | 12 | Une gateway | Ingress ingress-nginx : routage `/api/auth`, `/api`, `/`, TLS, `/internal/` fermé | figure 1 (Ingress), figure 5 (HTTPS, 308, 404), `k8s/ingress.yaml` |
 | 14 | Un deuxième service relié | Frontend vers les deux API, scraper vers `tournament-service`, JWT du `user-service` validé par le `tournament-service` | schéma 1, figure 11 (données importées), `services/frontend/app/main.py` |
-| 15 | Un troisième service relié par une liste d'événements | Redis 8.12 ; le `tournament-service` publie `TournoiImporte` (`LPUSH`), l'entraîneur le consomme (`BLMOVE`, liste `evenements:en-cours` pour reprendre un lot interrompu) et réentraîne une fois par lot ; import réussi même sans Redis | schémas 1 et 2, flux (c) de la section 2, `services/tournament-service/app/events.py` et `app/entraineur.py`, `tests/test_events.py`, smoke test |
+| 15 | Un troisième service relié par une liste d'événements | Redis 8.12 ; le `tournament-service` publie `TournoiImporte` (`LPUSH`), l'entraîneur le consomme (`BLMOVE`, liste `evenements:en-cours` pour reprendre un lot interrompu) et réentraîne une fois par lot ; import réussi même sans Redis | schémas 1 et 2, flux (c) de la section 2, `services/tournament-service/app/events.py` et `app/entraineur.py`, `tests/test_events.py`, figure 5 (accès à Redis, événement reçu par l'entraîneur) |
 | 16 | Une base de données | MySQL 8.4, PVC `mysql-data`, un schéma et un compte par service, migrations numérotées | figure 1 (PVC `Bound`), schéma 4 (ci-dessous), `services/*/migrations/` |
 | 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | figures 3, 4 et 5, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
 | 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | figures 7, 8 et 9, `infra/gke/` |
