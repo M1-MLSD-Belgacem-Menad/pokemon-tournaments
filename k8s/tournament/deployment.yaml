@@ -14,6 +14,7 @@ spec:
     spec:
       serviceAccountName: tournament-service
       automountServiceAccountToken: false  # aucun service n'appelle l'API Kubernetes
+      enableServiceLinks: false  # sinon Kubernetes injecte REDIS_PORT=tcp://… (Service redis), lu comme un numéro de port
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534  # nobody, comme le USER des Dockerfiles

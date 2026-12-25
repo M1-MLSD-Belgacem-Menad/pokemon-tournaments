@@ -20,6 +20,7 @@ spec:
     spec:
       serviceAccountName: tournament-service  # même image et même base, aucun droit Kubernetes
       automountServiceAccountToken: false
+      enableServiceLinks: false  # sinon Kubernetes injecte REDIS_PORT=tcp://… (Service redis), lu comme un numéro de port
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
