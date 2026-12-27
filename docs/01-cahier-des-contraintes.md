@@ -2,7 +2,7 @@
 
 > Document de cadrage daté du 14 octobre 2026 ; état final : voir le [rapport](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/rapport/rapport.md).
 
-Ce document recense les contraintes du projet telles qu'elles apparaissent dans le dossier fourni (`M1/Distribuée`). Chaque ligne cite son fichier source. Les points ambigus ou contradictoires sont listés à part en fin de document, avec les décisions prises le 14 octobre 2026.
+Ce document recense les principales contraintes du projet telles qu'elles apparaissent dans le dossier fourni (`M1/Distribuée`). Chaque ligne cite son fichier source. Les points ambigus ou contradictoires sont listés à part en fin de document, avec les décisions prises le 14 octobre 2026.
 
 ## Conventions de lecture
 
@@ -94,8 +94,7 @@ Aucune technologie n'est explicitement interdite dans le dossier. La seule limit
 | L-01 | **Code** sur un dépôt GitHub ou GitLab, un par binôme. | P26 |
 | L-02 | **Mini rapport** expliquant ce qui a été fait, avec des **copies d'écran** de ce que le correcteur doit s'attendre à voir (pour pouvoir tester). | P26, EVM, EVC |
 | L-03 | **Copies d'écran individuelles des labs Google** (activité du profil Skills Boost). | P26, EVM, EVC |
-| L-04 | **Rapports additionnels** sur les deux derniers labs Google (sécurité pour Cyber). | EVM, EVC |
-| L-05 | Rendu en **un PDF unique** contenant : lien GitHub, mini rapport, copies des labs, rapports additionnels. | EVM, EVC |
+| L-05 | Rendu en **un PDF unique** contenant : lien GitHub, mini rapport, copies des labs. | EVM, EVC |
 | L-06 | Envoi **par mail** à l'adresse indiquée dans P26. | P26, EVM, EVC |
 | L-07 | Images Docker publiées sur **Docker Hub** ; le tableau de suivi a une colonne « Votre image Docker Hub de votre projet » et « Votre projet Github ». | P26, TPS |
 | L-08 | Contrôle continu : **remplir le fichier « TPs / Evaluation projet »** avec ses liens. | PROG, TPS |

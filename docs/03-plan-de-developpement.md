@@ -4,7 +4,7 @@
 
 > **Calendrier** : début le **mercredi 14 octobre 2026** (décision), deux mois de travail, fin du développement le **15 décembre**. Rendu Master MLSD le **3 janvier 2027** (d'abord annoncé au 27 décembre 2026) : il reste près de trois semaines de marge pour le rapport et les imprévus.
 
-> **Bilan au 25 décembre 2026** : les trois étapes et tous les paliers sont faits, y compris le palier 15 ajouté ensuite. Le mTLS (en option en S8) n'est pas fait. Il reste les labs Google, le PDF unique et l'envoi. Les écarts avec le plan sont dans [06-plan-par-etapes.md](06-plan-par-etapes.md).
+> **Bilan au 27 décembre 2026** : les trois étapes et tous les paliers sont faits, y compris le palier 15 ajouté ensuite. Le mTLS (en option en S8) n'est pas fait. Les labs Google sont terminés ; la remise (PDF et mail) se fait hors du dépôt. Les écarts avec le plan sont dans [06-plan-par-etapes.md](06-plan-par-etapes.md).
 
 ## Principe
 
@@ -51,7 +51,7 @@ Le détail du workflow GitHub est dans le [guide de contribution](04-guide-de-co
 | S8 | 2–8 déc. | Sécurité du cluster | RBAC, conteneurs non-root, NetworkPolicy, HTTPS sur l'Ingress ; mTLS Istio si possible | 18 |
 | S9 | 9–15 déc. | Bonus et rendu | Option cloud (GKE + Terraform) ou gRPC ; mini rapport avec captures ; PDF unique ; release `v1.0.0` | 20 (bonus) |
 
-Les labs Google (L-03, L-04) sont individuels et indépendants du code : **[Reco]** en faire un par semaine à partir de S2 pour ne pas les cumuler en S9.
+Les labs Google (L-03) sont individuels et indépendants du code : **[Reco]** en faire un par semaine à partir de S2 pour ne pas les cumuler en S9.
 
 ## Détail par étape
 
@@ -82,7 +82,7 @@ Les labs Google (L-03, L-04) sont individuels et indépendants du code : **[Reco
 
 ## Rapport final (L-02, L-05)
 
-**[Reco]** Tenir le rapport au fil de l'eau dans `docs/rapport/` avec une capture par palier atteint (sortie de `kubectl get pods,svc,ingress`, page Docker Hub, écran de l'appli, run CI vert). En S9 il ne reste qu'à assembler le PDF unique : lien GitHub, mini rapport, captures des labs, rapports des deux derniers labs.
+**[Reco]** Tenir le rapport au fil de l'eau dans `docs/rapport/` avec une capture par palier atteint (sortie de `kubectl get pods,svc,ingress`, page Docker Hub, écran de l'appli, run CI vert). En S9 il ne reste qu'à assembler le PDF unique : lien GitHub, mini rapport, captures des labs.
 
 ## Risques
 

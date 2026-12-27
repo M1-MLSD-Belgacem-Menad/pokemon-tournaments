@@ -8,6 +8,7 @@ Google labs.xlsx*
 Prog dist/
 Prog Web/
 *.pdf
+!docs/rapport/rapport.pdf
 *.docx
 *.xlsx
 *.docx.md

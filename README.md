@@ -21,7 +21,7 @@ Liens : [Release v1.1.1](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tourn
 | [06-plan-par-etapes.md](docs/06-plan-par-etapes.md) | Les 13 étapes de réalisation, avec résultat attendu et critère de réussite |
 | [07-apprentissage.md](docs/07-apprentissage.md) | Winrates fiables, suggestions du créateur, modèle de matchs et archétypes : méthode et mesures |
 | [08-evenements.md](docs/08-evenements.md) | Événements Redis entre le `tournament-service` et l'entraîneur (palier 15) |
-| [rapport/rapport.md](docs/rapport/rapport.md) | Mini rapport du rendu : paliers atteints, architecture, captures d'écran |
+| [rapport/rapport.md](docs/rapport/rapport.md) ([PDF](docs/rapport/rapport.pdf)) | Mini rapport du rendu : paliers atteints, architecture, captures d'écran |
 
 ## Fonctionnalités
 

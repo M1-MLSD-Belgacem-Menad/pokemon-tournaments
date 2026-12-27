@@ -6,7 +6,7 @@
 
 ## Bilan au 25 décembre 2026
 
-Les étapes 1 à 12 sont terminées. L'étape 13 (rendu) est en cours : le rapport et la `v1.0.0` sont faits, il reste les labs Google, le PDF unique et l'envoi (cases vides de la [checklist](05-checklist-conformite.md)). La suite du document est le plan d'origine. Ce qui a changé en route :
+Les étapes 1 à 12 sont terminées. Pour l'étape 13 (rendu), le rapport, les releases et la [checklist](05-checklist-conformite.md) du dépôt sont faits ; la remise elle-même (PDF et mail) se fait hors du dépôt. La suite du document est le plan d'origine. Ce qui a changé en route :
 
 - **Matchs** (étape 3) : tous les joueurs et tous les matchs sont enregistrés, pas seulement ceux du top 16.
 - **Versions** : les premiers tags prévus (`v0.1.0` à `v0.5.0`) n'existent pas, le premier est `v0.6.0`.
@@ -179,7 +179,7 @@ Choix de Menad (14 oct.) : les deux. gRPC fait (`TournamentImporter.Import`, tes
 
 ## Étape 13 : rendu (S9, puis marge jusqu'au 3 janv.)
 
-- Mini rapport dans `docs/rapport/` (captures prises à chaque palier depuis l'étape 5), captures et rapports des labs Google (colonne MLSD), PDF unique, envoi par mail.
+- Mini rapport dans `docs/rapport/` (captures prises à chaque palier depuis l'étape 5), captures des labs Google (colonne MLSD), PDF unique, envoi par mail.
 - Passer `docs/05-checklist-conformite.md` ligne par ligne, clone propre « comme le correcteur ».
 
 **Critère de réussite** : toutes les cases de `docs/05` cochées, tag et Release **`v1.0.0`**, PDF envoyé avant le 3 janvier 2027.
