@@ -18,6 +18,8 @@ Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur pr
 
 ![Schéma 1 : architecture logique et protocoles](schemas/1-architecture.png)
 
+*Schéma 1 : architecture logique et protocoles*
+
 | Composant | Rôle |
 |---|---|
 | `frontend` | Pages HTML rendues côté serveur (FastAPI et Jinja2). Il joue le rôle de BFF : il appelle les deux API en REST/JSON synchrone, par le nom DNS interne des Services (timeout de 10 s), sans logique métier. |
@@ -54,6 +56,8 @@ Le modèle de données est au schéma 4 (section 11). Les migrations SQL numéro
 
 ![Schéma 2 : déploiement Kubernetes](schemas/2-kubernetes.png)
 
+*Schéma 2 : déploiement Kubernetes*
+
 Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La section `images` de `kustomization.yaml` fixe le compte Docker Hub et la version ; un `configMapGenerator` fabrique la ConfigMap `mysql-initdb` (script de création de `user_db`).
 
 - **Ingress** `networking.k8s.io/v1`, servi par le contrôleur ingress-nginx qui joue le rôle d'API gateway : routage L7 par préfixe (`/api/auth` vers le `user-service`, `/api` vers le `tournament-service`, `/` vers le frontend), terminaison TLS avec le Secret `pokemon-tls`, redirection du HTTP vers le HTTPS (308). `/internal/` n'a aucune règle : la requête tombe sur le frontend, qui répond 404. Un second Ingress, `gateway-auth`, limite `/api/auth/login` et `/login` (`pathType: Exact`) à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 (`limit-rpm`, `limit-burst-multiplier` à 1).
@@ -69,7 +73,11 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 
 ![Figure 1 : pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)](minikube-ressources.png)
 
+*Figure 1 : pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)*
+
 ![Figure 2 : HorizontalPodAutoscaler avant et pendant la charge, puis CPU des pods (minikube, images 1.0.4)](minikube-hpa-charge.png)
+
+*Figure 2 : HorizontalPodAutoscaler avant et pendant la charge, puis CPU des pods (minikube, images 1.0.4)*
 
 ## 4. Sécurité (palier 18)
 
@@ -89,11 +97,17 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 
 ![Figure 3 : double authentification activée sur Docker Hub](docker_2fa.png)
 
+*Figure 3 : double authentification activée sur Docker Hub*
+
 ![Figure 4 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
+
+*Figure 4 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration*
 
 Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (38 sur 38 sur un minikube neuf avec les images 1.1.0 de Docker Hub, Redis et entraîneur compris ; 30 sur 30 en 1.0.4, avant Redis ; 27 sur 27 en 1.0.1, avant l'autoscaling) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé, et un événement écrit avec `redis-cli` qui doit apparaître dans les logs de l'entraîneur.
 
 ![Figure 5 : smoke test sur minikube, 38 vérifications sur 38 (images 1.1.0, 25 décembre)](minikube-smoke-test.png)
+
+*Figure 5 : smoke test sur minikube, 38 vérifications sur 38 (images 1.1.0, 25 décembre)*
 
 Chaque ligne du smoke test commence par « ok » quand le résultat attendu est obtenu : ouvert pour un flux autorisé, bloqué pour un flux interdit (frontend vers MySQL et vers le port gRPC 50051, par exemple), refusé pour une lecture de secret par un compte de service.
 
@@ -102,6 +116,8 @@ Les figures 1 et 7 datent de la version 1.0.1, la figure 8 de la 0.8.0. Depuis, 
 ## 5. CI/CD et qualité
 
 ![Schéma 3 : pipeline GitHub Actions](schemas/3-ci-cd.png)
+
+*Schéma 3 : pipeline GitHub Actions*
 
 - **lint** : ruff (contrôle et format), `kubectl kustomize`, Trivy sur les manifestes rendus, `terraform fmt` et `validate`.
 - **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **234 tests** (118 `tournament-service`, dont 7 sur les événements, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.1.1`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
@@ -114,6 +130,8 @@ Les figures 1 et 7 datent de la version 1.0.1, la figure 8 de la 0.8.0. Depuis, 
 
 ![Figure 6 : étiquettes des quatre dépôts Docker Hub, de 1.0.0 à 1.1.0 (réponse de l'API Docker Hub, 25 décembre)](dockerhub-tags.png)
 
+*Figure 6 : étiquettes des quatre dépôts Docker Hub, de 1.0.0 à 1.1.0 (réponse de l'API Docker Hub, 25 décembre)*
+
 ## 6. Cloud : GKE avec Terraform
 
 `infra/gke/` crée avec Terraform (IaC) un `google_container_cluster` zonal (projet `pokemon-tournaments`, zone `europe-west1-b`) et un `node_pool` de 3 nœuds `e2-medium`. Avec 2 nœuds, les pods système laissent trop peu de CPU et des pods restent en `Pending`. Les manifestes sont les mêmes que sur minikube ; ingress-nginx est installé depuis son manifeste « cloud » (version figée `controller-v1.15.1`), qui crée un Service `LoadBalancer`.
@@ -124,9 +142,15 @@ Les trois captures suivantes sont la preuve du palier 20. La figure 7 montre la 
 
 ![Figure 7 : smoke test 27/27 sur le cluster GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
 
+*Figure 7 : smoke test 27/27 sur le cluster GKE, version 1.0.1 (1er décembre)*
+
 ![Figure 8 : cluster GKE (18 novembre) : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
 
+*Figure 8 : cluster GKE (18 novembre) : nœuds, adresse publique, pods et réponse 200*
+
 ![Figure 9 : page d'accueil servie par le cluster GKE (18 novembre) : 26 tournois importés par un Job lancé depuis le CronJob du scraper](gke-liste.png)
+
+*Figure 9 : page d'accueil servie par le cluster GKE (18 novembre) : 26 tournois importés par un Job lancé depuis le CronJob du scraper*
 
 ## 7. Lancer l'application et ce qu'on doit voir
 
@@ -145,29 +169,43 @@ Pages vues dans le thème sombre (le thème suit celui du système, un bouton pe
 
 ![Figure 10 : liste des tournois](app-liste.png)
 
+*Figure 10 : liste des tournois*
+
 **Liste des tournois** : nombre de tournois, de participations et de formats, puis les tournois du plus récent au plus ancien.
 
 ![Figure 11 : détail d'un tournoi avec son top 16](app-tournoi.png)
+
+*Figure 11 : détail d'un tournoi avec son top 16*
 
 **Détail d'un tournoi** : podium avec les équipes complètes, puis le top 16 avec drapeaux, bilans et sprites ; un clic sur un joueur ouvre le détail de son équipe (talent, types, attaques).
 
 ![Figure 12 : fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
 
+*Figure 12 : fiche d'un Pokémon avec l'intervalle de confiance du winrate*
+
 **Fiche d'un Pokémon** : usage dans le format, winrate avec son intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués.
 
 ![Figure 13 : saisie d'un tournoi local](app-saisie.png)
+
+*Figure 13 : saisie d'un tournoi local*
 
 **Saisie d'un tournoi local** : après connexion, « vainqueur seul » ou classement jusqu'au top 16 ; le format se choisit dans une liste et les champs Pokémon proposent les Pokémon connus.
 
 ![Figure 14 : créateur d'équipe : suggestions, archétype, équipes proches](ml-createur-suggestions.png)
 
+*Figure 14 : créateur d'équipe : suggestions, archétype, équipes proches*
+
 **Créateur d'équipe** : avec Incineroar et Rillaboom choisis, le site propose trois Pokémon à ajouter (avec la raison de chaque proposition), l'archétype de l'équipe et les équipes de tournoi les plus proches.
 
 ![Figure 15 : Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
+*Figure 15 : Face-à-face à niveau égal, avec l'avertissement*
+
 **Face-à-face** : probabilité de victoire à niveau de joueur égal, avec un avertissement quand l'effet des équipes n'est pas mesurable sur les données du cluster (section 10).
 
 ![Figure 16 : événements Redis sur minikube (25 décembre, images construites en local depuis le code de la 1.1.0)](evenements-redis.png)
+
+*Figure 16 : événements Redis sur minikube (25 décembre, images construites en local depuis le code de la 1.1.0)*
 
 **Événements Redis** : les 30 tournois du scraper donnent 30 événements et un seul entraînement. Redis arrêté, l'import répond toujours 201 et le `tournament-service` écrit l'erreur dans ses logs. Redis relancé, les 5 imports suivants donnent à nouveau un seul entraînement.
 
@@ -218,6 +256,8 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés étrangères en trait plein, références logiques sans clé étrangère en pointillé rouge, clés étrangères vers les tables de référence (regroupées) en pointillé gris.
 
 ![Schéma 4 : modèle de données](schemas/4-donnees.png)
+
+*Schéma 4 : modèle de données*
 
 ## 12. Labs Google
 
