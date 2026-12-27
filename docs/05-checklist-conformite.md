@@ -1,6 +1,6 @@
 # Checklist finale de conformité
 
-À cocher avant l'envoi. État au 25 décembre 2026 : `[x]` vérifié, `[ ]` avec une note entre crochets = prêt mais à vérifier ou à faire par le binôme. Chaque ligne renvoie à une contrainte du [cahier](01-cahier-des-contraintes.md). Les lignes **[Reco]** ne sont pas exigées par le sujet.
+État au 27 décembre 2026. Chaque case cochée a été vérifiée. La liste porte sur le dépôt : la remise (labs Google, PDF, mail) n'y est pas suivie. Chaque ligne renvoie à une contrainte du [cahier](01-cahier-des-contraintes.md). Les lignes **[Reco]** ne sont pas exigées par le sujet.
 
 ## Technologies imposées (P26, PLAN)
 
@@ -37,16 +37,10 @@
 - [x] E-06 Aucune configuration ni secret en dur ; tout passe par variables d'environnement, Secrets et une ConfigMap (script d'initialisation de MySQL)
 - [x] E-10 Documentation d'API accessible (`/docs`)
 
-## Livrables (P26, EVM, EVC, PROG, TPS)
+## Dépôt et rapport (P26, EVM, EVC)
 
 - [x] L-01 Dépôt GitHub accessible au correcteur (dépôt public, vérifié le 1er déc. par l'API GitHub)
 - [x] L-02 Mini rapport : ce qui a été fait, comment lancer, captures d'écran de ce que le correcteur doit voir (`docs/rapport/rapport.md`, version rendue `v1.1.1`)
-- [ ] L-03 Captures individuelles des labs Google de la colonne MLSD (profil Skills Boost) pour chaque membre du binôme **[à faire par chaque membre]**
-- [ ] L-04 Rapports additionnels sur les deux derniers labs Google
-- [ ] L-05 Le tout dans **un PDF unique** avec le lien GitHub **[à assembler à partir de la version rendue v1.1.1]**
-- [ ] L-06 Envoyé par mail à l'adresse de P26
-- [ ] L-07, L-08 Liens GitHub et Docker Hub renseignés dans le fichier de suivi « TPs / Evaluation projet »
-- [ ] D-02 Envoyé avant le **3 janvier 2027** (Master MLSD ; le 27 décembre 2026 dans le premier sujet)
 - [x] D-05 Noms des deux membres du binôme dans le rapport et le README (Menad Acheraiou et Belgacem Smaali)
 
 ## Vérification « comme le correcteur » [Reco]

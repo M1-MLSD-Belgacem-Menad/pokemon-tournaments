@@ -4,7 +4,7 @@
 
 > **Calendrier** : début le **mercredi 14 octobre 2026** (décision), deux mois de travail, fin du développement le **15 décembre**. Rendu Master MLSD le **3 janvier 2027** (d'abord annoncé au 27 décembre 2026) : il reste près de trois semaines de marge pour le rapport et les imprévus.
 
-> **Bilan au 25 décembre 2026** : les trois étapes et tous les paliers sont faits, y compris le palier 15 ajouté ensuite. Le mTLS (en option en S8) n'est pas fait. Il reste les labs Google, le PDF unique et l'envoi. Les écarts avec le plan sont dans [06-plan-par-etapes.md](06-plan-par-etapes.md).
+> **Bilan au 27 décembre 2026** : les trois étapes et tous les paliers sont faits, y compris le palier 15 ajouté ensuite. Le mTLS (en option en S8) n'est pas fait. Les labs Google sont terminés ; la remise (PDF et mail) se fait hors du dépôt. Les écarts avec le plan sont dans [06-plan-par-etapes.md](06-plan-par-etapes.md).
 
 ## Principe
 
