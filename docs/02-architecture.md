@@ -6,6 +6,8 @@
 
 ![Schéma 1 : architecture logique et protocoles](rapport/schemas/1-architecture.png)
 
+*Schéma 1 : architecture logique et protocoles*
+
 Source Graphviz : [`rapport/schemas/1-architecture.dot`](rapport/schemas/1-architecture.dot).
 
 ### Composants

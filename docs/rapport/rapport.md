@@ -2,13 +2,13 @@
 
 ## 1. Résumé et liens
 
-L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur) récupérés chaque jour par un scraper, enrichit les Pokémon (types, statistiques, attaques, talents, objets, sprites), permet de saisir un tournoi local après connexion et propose un créateur d'équipe limité aux Pokémon légaux, avec winrates par matchup et par paire. Elle tourne en quatre services Python, plus un entraîneur relié par des événements Redis, sur Kubernetes (minikube ; déployée aussi sur GKE, créé par Terraform, jusqu'à la version 1.0.1).
+L'application recense les tournois Pokémon VGC (doubles, règlement en vigueur) récupérés chaque jour par un scraper, enrichit les Pokémon (types, statistiques, attaques, talents, objets, sprites), permet de saisir un tournoi local après connexion et propose un créateur d'équipe limité aux Pokémon légaux, avec winrates par matchup et par paire. Elle tourne en quatre services Python, plus un entraîneur relié par des événements Redis, sur Kubernetes (minikube, puis GKE créé par Terraform, section 6).
 
 | | |
 |---|---|
 | Membres | Menad Acheraiou, Belgacem Smaali (Master 1 MLSD, Programmation distribuée) |
 | Dépôt GitHub | https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments |
-| Version rendue | [`v1.1.1`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.1.1) : la 1.1.0 avec deux textes du site corrigés. La 1.1.0 ajoute Redis et l'entraîneur relié par des événements (palier 15). Elle a été testée le 25 décembre avec les images Docker Hub, sur Docker Compose et sur un minikube neuf (smoke test 38/38). Dernière version testée sur GKE : 1.0.1 (27/27). Ajouts précédents : autoscaling et `demo.sh` (1.0.3), nombre de tournois importés et `./demo.sh plus` (1.0.4) |
+| Version rendue | [`v1.1.1`](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/releases/tag/v1.1.1) |
 | Images Docker Hub | [`belgacemmenad/pokemon-tournament`](https://hub.docker.com/r/belgacemmenad/pokemon-tournament), [`pokemon-user`](https://hub.docker.com/r/belgacemmenad/pokemon-user), [`pokemon-frontend`](https://hub.docker.com/r/belgacemmenad/pokemon-frontend), [`pokemon-scraper`](https://hub.docker.com/r/belgacemmenad/pokemon-scraper), étiquette `1.1.1`. L'entraîneur réutilise l'image `pokemon-tournament`. S'y ajoutent deux images officielles : `mysql:8.4` et `redis:8.12-alpine` |
 | Documentation | [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md), [architecture](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/02-architecture.md), [apprentissage](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/07-apprentissage.md), [événements Redis](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/docs/08-evenements.md) |
 
@@ -17,6 +17,8 @@ Les paliers de la grille (10 à 20, plus le bonus gRPC) sont repris avec leur pr
 ## 2. Architecture
 
 ![Schéma 1 : architecture logique et protocoles](schemas/1-architecture.png)
+
+*Schéma 1 : architecture logique et protocoles*
 
 | Composant | Rôle |
 |---|---|
@@ -54,6 +56,8 @@ Le modèle de données est au schéma 4 (section 11). Les migrations SQL numéro
 
 ![Schéma 2 : déploiement Kubernetes](schemas/2-kubernetes.png)
 
+*Schéma 2 : déploiement Kubernetes*
+
 Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La section `images` de `kustomization.yaml` fixe le compte Docker Hub et la version ; un `configMapGenerator` fabrique la ConfigMap `mysql-initdb` (script de création de `user_db`).
 
 - **Ingress** `networking.k8s.io/v1`, servi par le contrôleur ingress-nginx qui joue le rôle d'API gateway : routage L7 par préfixe (`/api/auth` vers le `user-service`, `/api` vers le `tournament-service`, `/` vers le frontend), terminaison TLS avec le Secret `pokemon-tls`, redirection du HTTP vers le HTTPS (308). `/internal/` n'a aucune règle : la requête tombe sur le frontend, qui répond 404. Un second Ingress, `gateway-auth`, limite `/api/auth/login` et `/login` (`pathType: Exact`) à 20 requêtes par minute et par adresse IP, avec une rafale tolérée de 20 (`limit-rpm`, `limit-burst-multiplier` à 1).
@@ -62,14 +66,18 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 - **Redis et entraîneur** : un Deployment `redis` à 1 réplique en stratégie `Recreate` (image officielle `redis:8.12-alpine`, utilisateur 999, `appendonly` sur un volume `emptyDir` : les événements en attente survivent à un redémarrage du conteneur, pas à la suppression du pod) et un Deployment `entraineur` à 1 réplique, aussi en `Recreate`, pour qu'il n'y ait jamais deux entraînements en même temps.
 - **MySQL** : un Deployment à 1 réplique en stratégie `Recreate` (le volume `ReadWriteOnce` ne se monte qu'une fois), avec le PVC `mysql-data` de 1 Gi.
 - **Secrets** : `app-secrets` (mots de passe, `JWT_SECRET`, `INTERNAL_TOKEN`) est créé à la main depuis `.env`, jamais dans le dépôt, et lu par `secretKeyRef`. `pokemon-tls` contient le certificat auto-signé.
-- **CronJob** `scraper` (0 6 * * *) : `timeZone: Europe/Paris`, `concurrencyPolicy: Forbid`, `backoffLimit: 0`. L'ancien CronJob `entrainement` de 7 h est remplacé par l'entraîneur : le modèle est recalculé juste après l'import, au lieu d'une heure fixe.
+- **CronJob** `scraper` (0 6 * * *) : `timeZone: Europe/Paris`, `concurrencyPolicy: Forbid`, `backoffLimit: 0`. Il n'y a pas de CronJob pour le modèle : l'entraîneur le recalcule juste après l'import.
 - **Ressources** : requêtes et limites de CPU et de mémoire sur chaque conteneur. Les limites de mémoire de MySQL, des deux API et du frontend sont calées sur des mesures faites sur minikube (commentaires des manifestes) ; celles du scraper, de Redis et de l'entraîneur sont estimées. Le scraper n'est pas un pod permanent : il n'occupe de la mémoire que pendant son exécution.
 - **Autoscaling** (`k8s/hpa.yaml`) : un HorizontalPodAutoscaler `autoscaling/v2` par service sans état fait varier le nombre de pods de 2 à 4, avec une cible de 70 % des requests CPU (moyenne des pods), lue par metrics-server (addon de minikube, déjà présent sur GKE). Les Deployments n'ont pas de champ `replicas` : sinon chaque `kubectl apply` ramènerait le nombre de pods à cette valeur en pleine charge.
-- **Test de charge** : sur minikube, le 2 décembre, images 1.0.4 (figure 2). Sous 4 min 30 de charge (24 clients en parallèle sur les pages du site), le `tournament-service` est monté à 4 pods en 1 min 30 environ (jusqu'à 258 % des requests CPU), le frontend et le `user-service` à 3. Tout redescend à 2 pods après la fenêtre de stabilisation par défaut de 5 minutes. Le `user-service` est monté alors que les pages chargées ne l'appellent pas : un relevé du début du test, avant ceux de la figure 2, le montre à 92 % de sa request, puis il retombe à 16 %. Nous n'avons pas identifié la cause de ce pic. Sa request n'est que de 50m : environ 46m par pod suffisent à dépasser la cible. Au pic, MySQL consomme 676m de CPU, sous sa limite de 1 CPU. Il n'a pas de HPA : une base à une seule réplique ne se duplique pas en ajoutant des pods.
+- **Test de charge** : sur minikube (figure 2). Sous 4 min 30 de charge (24 clients en parallèle sur les pages du site), le `tournament-service` est monté à 4 pods en 1 min 30 environ (jusqu'à 258 % des requests CPU), le frontend et le `user-service` à 3. Tout redescend à 2 pods après la fenêtre de stabilisation par défaut de 5 minutes. Le `user-service` est monté alors que les pages chargées ne l'appellent pas : un relevé du début du test, avant ceux de la figure 2, le montre à 92 % de sa request, puis il retombe à 16 %. Nous n'avons pas identifié la cause de ce pic. Sa request n'est que de 50m : environ 46m par pod suffisent à dépasser la cible. Au pic, MySQL consomme 676m de CPU, sous sa limite de 1 CPU. Il n'a pas de HPA : une base à une seule réplique ne se duplique pas en ajoutant des pods.
 
-![Figure 1 : pods, Services, PVC, Ingress et CronJobs sur minikube (images 1.0.1)](minikube-ressources.png)
+![Figure 1 : pods, Services, PVC, Ingress, HPA et CronJob sur minikube](minikube-ressources.png)
 
-![Figure 2 : HorizontalPodAutoscaler avant et pendant la charge, puis CPU des pods (minikube, images 1.0.4)](minikube-hpa-charge.png)
+*Figure 1 : pods, Services, PVC, Ingress, HPA et CronJob sur minikube*
+
+![Figure 2 : HorizontalPodAutoscaler avant et pendant la charge, puis CPU des pods](minikube-hpa-charge.png)
+
+*Figure 2 : HorizontalPodAutoscaler avant et pendant la charge, puis CPU des pods*
 
 ## 4. Sécurité (palier 18)
 
@@ -89,22 +97,28 @@ Tout est dans `k8s/`, assemblé par kustomize (`kubectl apply -k k8s/`). La sect
 
 ![Figure 3 : double authentification activée sur Docker Hub](docker_2fa.png)
 
+*Figure 3 : double authentification activée sur Docker Hub*
+
 ![Figure 4 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration](docker_jetons.png)
 
-Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (38 sur 38 sur un minikube neuf avec les images 1.1.0 de Docker Hub, Redis et entraîneur compris ; 30 sur 30 en 1.0.4, avant Redis ; 27 sur 27 en 1.0.1, avant l'autoscaling) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé, et un événement écrit avec `redis-cli` qui doit apparaître dans les logs de l'entraîneur.
+*Figure 4 : jeton d'accès Docker Hub limité à Repo Read & Write, avec date d'expiration*
 
-![Figure 5 : smoke test sur minikube, 38 vérifications sur 38 (images 1.1.0, 25 décembre)](minikube-smoke-test.png)
+Le smoke test `k8s/smoke-test.sh` rejoue ces vérifications en une commande (38 vérifications, figure 5) : page en HTTPS, redirection 308, `/internal/import` en 404, limite de débit, flux autorisés et bloqués entre pods, droits des comptes de service, utilisateur non-root, pod non conforme refusé, et un événement écrit avec `redis-cli` qui doit apparaître dans les logs de l'entraîneur.
+
+![Figure 5 : smoke test sur minikube, 38 vérifications sur 38](minikube-smoke-test.png)
+
+*Figure 5 : smoke test sur minikube, 38 vérifications sur 38*
 
 Chaque ligne du smoke test commence par « ok » quand le résultat attendu est obtenu : ouvert pour un flux autorisé, bloqué pour un flux interdit (frontend vers MySQL et vers le port gRPC 50051, par exemple), refusé pour une lecture de secret par un compte de service.
-
-Les figures 1 et 7 datent de la version 1.0.1, la figure 8 de la 0.8.0. Depuis, trois éléments ont changé : l'Ingress `gateway-auth` (1.0.0, absent de la figure 8), les HorizontalPodAutoscaler (1.0.3, figures 2 et 5), puis Redis et l'entraîneur (1.1.0, figures 5 et 16), qui remplacent le CronJob `entrainement` visible sur les figures 1 et 8.
 
 ## 5. CI/CD et qualité
 
 ![Schéma 3 : pipeline GitHub Actions](schemas/3-ci-cd.png)
 
+*Schéma 3 : pipeline GitHub Actions*
+
 - **lint** : ruff (contrôle et format), `kubectl kustomize`, Trivy sur les manifestes rendus, `terraform fmt` et `validate`.
-- **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **234 tests** (118 `tournament-service`, dont 7 sur les événements, 23 `user-service`, 39 scraper, 54 frontend), comptés sur la version `v1.1.1`. Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
+- **test** : matrice sur les quatre services, avec des service containers MySQL 8.4 et Redis jetables. **234 tests** (118 `tournament-service`, dont 7 sur les événements, 23 `user-service`, 39 scraper, 54 frontend). Le scraper n'appelle jamais les vrais sites en test : il lit des réponses enregistrées de Limitless et de PokéAPI. Chaque job construit aussi l'image et la scanne avec Trivy.
 - **deploy** : un cluster kind jetable reçoit `k8s/` et le contrôleur ingress-nginx, puis `k8s/smoke-test.sh` vérifie le tout.
 - **publish**, au tag `v*` seulement et avec `needs: [lint, test, deploy]` : `buildx` et QEMU construisent des images multi-architecture `amd64` et `arm64`, publiées sur Docker Hub.
 - **Dockerfiles** : `python:3.12-slim`, `uv sync --frozen` (installation reproductible d'après `uv.lock`), `USER nobody`.
@@ -112,25 +126,33 @@ Les figures 1 et 7 datent de la version 1.0.1, la figure 8 de la 0.8.0. Depuis, 
 - **Scraper** : une pause entre requêtes, un `User-Agent` explicite, et une nouvelle tentative après un 429 en respectant l'en-tête `Retry-After`.
 - Une branche et une PR par tâche, CI verte avant fusion.
 
-![Figure 6 : étiquettes des quatre dépôts Docker Hub, de 1.0.0 à 1.1.0 (réponse de l'API Docker Hub, 25 décembre)](dockerhub-tags.png)
+![Figure 6 : images des quatre dépôts Docker Hub (réponse de l'API Docker Hub)](dockerhub-tags.png)
+
+*Figure 6 : images des quatre dépôts Docker Hub (réponse de l'API Docker Hub)*
 
 ## 6. Cloud : GKE avec Terraform
 
 `infra/gke/` crée avec Terraform (IaC) un `google_container_cluster` zonal (projet `pokemon-tournaments`, zone `europe-west1-b`) et un `node_pool` de 3 nœuds `e2-medium`. Avec 2 nœuds, les pods système laissent trop peu de CPU et des pods restent en `Pending`. Les manifestes sont les mêmes que sur minikube ; ingress-nginx est installé depuis son manifeste « cloud » (version figée `controller-v1.15.1`), qui crée un Service `LoadBalancer`.
 
-Le 18 novembre, la version 0.8.0 a été déployée (smoke test 19/19 à l'époque) ; le 1er décembre, la version 1.0.1 a passé le smoke test 27/27 sur GKE. Les versions suivantes (autoscaling, puis Redis et l'entraîneur) n'ont pas été redéployées sur GKE ; elles sont vérifiées sur minikube et sur kind dans la CI. Le cluster est détruit après chaque série de captures (`terraform destroy`) : il coûte environ 0,15 $ de l'heure. Tant qu'il tourne, l'application est joignable par son adresse publique ; l'équilibreur est limité à notre adresse IP (`loadBalancerSourceRanges`, section GKE du README).
+L'application a été déployée sur GKE et y a passé le smoke test. Ce déploiement a eu lieu avant l'ajout de l'autoscaling, de Redis et de l'entraîneur : on y voit encore un CronJob `entrainement`, que l'entraîneur a remplacé. Le cluster est détruit après chaque série de captures (`terraform destroy`) : il coûte environ 0,15 $ de l'heure. Tant qu'il tourne, l'application est joignable par son adresse publique ; l'équilibreur est limité à notre adresse IP (`loadBalancerSourceRanges`, section GKE du README).
 
-Les trois captures suivantes sont la preuve du palier 20. La figure 7 montre la sortie du smoke test du 1er décembre sur le cluster GKE (contexte `gke_…`, images 1.0.1) : 27 vérifications sur 27. Les deux premières lignes affichées par le script, « Attente des déploiements... » et « Gateway », manquent sur cette capture ; les 27 vérifications y sont toutes. La figure 8 (18 novembre, version 0.8.0) montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public. La figure 9 est la page d'accueil de ce même cluster : les 26 tournois y ont été importés par un Job lancé depuis le CronJob du scraper, dans la base MySQL du cluster.
+Les trois captures suivantes sont la preuve du palier 20. La figure 7 montre la sortie du smoke test sur le cluster GKE (contexte `gke_…`) : 27 vérifications sur 27. Les deux premières lignes affichées par le script, « Attente des déploiements... » et « Gateway », manquent sur cette capture ; les 27 vérifications y sont toutes. La figure 8 montre les trois nœuds, l'adresse publique de l'équilibreur, les pods, Services, Ingress et CronJobs du namespace `pokemon`, puis un `curl` sur cette adresse qui répond 200. Les captures de pages GKE ont été prises par `kubectl port-forward`, car l'antivirus de la machine de capture bloque le certificat auto-signé ; seul ce `curl` prouve donc l'accès public. La figure 9 est la page d'accueil du cluster de la figure 8 : les 26 tournois y ont été importés par un Job lancé depuis le CronJob du scraper, dans la base MySQL du cluster.
 
-![Figure 7 : smoke test 27/27 sur le cluster GKE, version 1.0.1 (1er décembre)](gke-smoke-test.png)
+![Figure 7 : smoke test sur le cluster GKE, 27 vérifications sur 27](gke-smoke-test.png)
 
-![Figure 8 : cluster GKE (18 novembre) : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
+*Figure 7 : smoke test sur le cluster GKE, 27 vérifications sur 27*
 
-![Figure 9 : page d'accueil servie par le cluster GKE (18 novembre) : 26 tournois importés par un Job lancé depuis le CronJob du scraper](gke-liste.png)
+![Figure 8 : cluster GKE : nœuds, adresse publique, pods et réponse 200](gke-cluster.png)
+
+*Figure 8 : cluster GKE : nœuds, adresse publique, pods et réponse 200*
+
+![Figure 9 : page d'accueil servie par le cluster GKE : 26 tournois importés par un Job lancé depuis le CronJob du scraper](gke-liste.png)
+
+*Figure 9 : page d'accueil servie par le cluster GKE : 26 tournois importés par un Job lancé depuis le CronJob du scraper*
 
 ## 7. Lancer l'application et ce qu'on doit voir
 
-Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle (le script attend que l'entraîneur ait fini), avec les images Docker Hub (section « Démarrage rapide » du README). Il demande à Limitless les 20 derniers tournois VGC avec Compose, 30 sur minikube (valeur du CronJob), et garde ceux commencés depuis plus de 24 heures : un tournoi en cours n'est pas complet, il est repris par un import suivant. On en obtient donc souvent moins (12 avec Compose et 22 sur minikube lors d'un test du 23 décembre ; 20 et 30, donc tous, le 25 décembre). `./demo.sh plus` en ajoute (les 50 derniers par défaut, avec le même filtre) et réentraîne le modèle. Étape par étape :
+Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-Menad/pokemon-tournaments/blob/main/README.md). Le plus rapide : `./demo.sh compose` (ou `./demo.sh minikube`) fait tout en une commande, de la création de `.env` à l'entraînement du modèle (le script attend que l'entraîneur ait fini), avec les images Docker Hub (section « Démarrage rapide » du README). Il demande à Limitless les 20 derniers tournois VGC avec Compose, 30 sur minikube (valeur du CronJob), et garde ceux commencés depuis plus de 24 heures : un tournoi en cours n'est pas complet, il est repris par un import suivant. On en obtient donc parfois moins. `./demo.sh plus` en ajoute (les 50 derniers par défaut, avec le même filtre) et réentraîne le modèle. Étape par étape :
 
 1. **Configuration** : copier `.env.example` en `.env` et le remplir. Les mots de passe ne contiennent que des lettres et des chiffres ; `JWT_SECRET` et `INTERNAL_TOKEN` (deux valeurs différentes) font au moins 32 caractères, sinon le `tournament-service` refuse de démarrer.
 2. **Docker Compose** : `docker compose up --build`, puis http://localhost:8080. Les pages sont vides tant que rien n'est importé : lancer `docker compose run --rm --build scraper` (20 derniers tournois, moins ceux de moins de 24 heures ; `SCRAPE_LIMIT` dans `.env` pour en changer le nombre).
@@ -141,33 +163,47 @@ Toutes les commandes sont dans le [README](https://github.com/M1-MLSD-Belgacem-M
 
 ## 8. Captures des fonctionnalités
 
-Pages vues dans le thème sombre (le thème suit celui du système, un bouton permet de le changer). Prises le 1er décembre sur des minikube alimentés par le scraper : le créateur, la fiche et le Face-à-face viennent d'un cluster à 105 tournois M-C, la liste et la saisie d'un cluster à 9 tournois, le détail d'un tournoi du cluster de vérification (5 tournois). Elles sont antérieures à la 1.1.0 : la mention « recalculées chaque nuit » de la figure 14 n'est plus valable, les archétypes sont recalculés après chaque import.
+Pages vues dans le thème sombre (le thème suit celui du système, un bouton permet de le changer). Le nombre de tournois varie d'une capture à l'autre, car elles viennent de plusieurs clusters minikube alimentés par le scraper. Les archétypes sont recalculés après chaque import (la figure 14 affiche encore « chaque nuit »).
 
 ![Figure 10 : liste des tournois](app-liste.png)
+
+*Figure 10 : liste des tournois*
 
 **Liste des tournois** : nombre de tournois, de participations et de formats, puis les tournois du plus récent au plus ancien.
 
 ![Figure 11 : détail d'un tournoi avec son top 16](app-tournoi.png)
 
+*Figure 11 : détail d'un tournoi avec son top 16*
+
 **Détail d'un tournoi** : podium avec les équipes complètes, puis le top 16 avec drapeaux, bilans et sprites ; un clic sur un joueur ouvre le détail de son équipe (talent, types, attaques).
 
 ![Figure 12 : fiche d'un Pokémon avec l'intervalle de confiance du winrate](ml-fiche-fiabilite.png)
+
+*Figure 12 : fiche d'un Pokémon avec l'intervalle de confiance du winrate*
 
 **Fiche d'un Pokémon** : usage dans le format, winrate avec son intervalle de confiance, attaques, objets, talents et coéquipiers les plus joués.
 
 ![Figure 13 : saisie d'un tournoi local](app-saisie.png)
 
+*Figure 13 : saisie d'un tournoi local*
+
 **Saisie d'un tournoi local** : après connexion, « vainqueur seul » ou classement jusqu'au top 16 ; le format se choisit dans une liste et les champs Pokémon proposent les Pokémon connus.
 
 ![Figure 14 : créateur d'équipe : suggestions, archétype, équipes proches](ml-createur-suggestions.png)
+
+*Figure 14 : créateur d'équipe : suggestions, archétype, équipes proches*
 
 **Créateur d'équipe** : avec Incineroar et Rillaboom choisis, le site propose trois Pokémon à ajouter (avec la raison de chaque proposition), l'archétype de l'équipe et les équipes de tournoi les plus proches.
 
 ![Figure 15 : Face-à-face à niveau égal, avec l'avertissement](ml-face-a-face.png)
 
+*Figure 15 : Face-à-face à niveau égal, avec l'avertissement*
+
 **Face-à-face** : probabilité de victoire à niveau de joueur égal, avec un avertissement quand l'effet des équipes n'est pas mesurable sur les données du cluster (section 10).
 
-![Figure 16 : événements Redis sur minikube (25 décembre, images construites en local depuis le code de la 1.1.0)](evenements-redis.png)
+![Figure 16 : événements Redis sur minikube](evenements-redis.png)
+
+*Figure 16 : événements Redis sur minikube*
 
 **Événements Redis** : les 30 tournois du scraper donnent 30 événements et un seul entraînement. Redis arrêté, l'import répond toujours 201 et le `tournament-service` écrit l'erreur dans ses logs. Redis relancé, les 5 imports suivants donnent à nouveau un seul entraînement.
 
@@ -200,7 +236,7 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 | niveau seul (Elo) | **0,682** | 54,6 % |
 | niveau + Pokémon | 0,686 | 52,9 % |
 
-À niveau égal, l'effet des équipes est de +0,004 de log-loss, intervalle à 95 % [−0,002 ; +0,009] : **la composition n'apporte pas de gain mesurable** sur ces données, et l'application l'indique par un avertissement. Ce verdict est recalculé à chaque entraînement : l'avertissement disparaît quand l'intervalle de l'écart est entièrement négatif, mesuré sur au moins 2 tournois de test. Avec peu de tournois, ce verdict est fragile : lors d'un essai du 25 décembre avec 19 tournois, l'avertissement disparaissait en M-D alors que le modèle ne faisait pas mieux que pile ou face (log-loss 0,6934 contre 0,6931). Les chiffres de la capture Face-à-face (1 615 matchs de test, log-loss 0,667 avec les équipes et 0,664 avec le niveau seul) diffèrent de ce tableau parce que les données diffèrent : le cluster de la capture contient 105 tournois du 1er décembre, le tableau vient de 92 tournois téléchargés le 10 novembre. La conclusion est la même (écart non significatif). Limites : les suggestions suivent la méta plutôt que ce qui gagne ; les données viennent d'un seul site, sur un mois.
+À niveau égal, l'effet des équipes est de +0,004 de log-loss, intervalle à 95 % [−0,002 ; +0,009] : **la composition n'apporte pas de gain mesurable** sur ces données, et l'application l'indique par un avertissement. Ce verdict est recalculé à chaque entraînement : l'avertissement disparaît quand l'intervalle de l'écart est entièrement négatif, mesuré sur au moins 2 tournois de test. Avec peu de tournois, ce verdict est fragile : lors d'un essai avec 19 tournois, l'avertissement disparaissait en M-D alors que le modèle ne faisait pas mieux que pile ou face (log-loss 0,6934 contre 0,6931). Les chiffres de la capture Face-à-face (1 615 matchs de test, log-loss 0,667 avec les équipes et 0,664 avec le niveau seul) diffèrent de ce tableau parce que les données diffèrent : le cluster de la capture contient 105 tournois du 1er décembre, le tableau vient de 92 tournois téléchargés le 10 novembre. La conclusion est la même (écart non significatif). Limites : les suggestions suivent la méta plutôt que ce qui gagne ; les données viennent d'un seul site, sur un mois.
 
 ## 11. Paliers du sujet et preuves
 
@@ -212,13 +248,15 @@ Méthode complète, formules et mesures : [docs/07-apprentissage.md](https://git
 | 15 | Un troisième service relié par une liste d'événements | Redis 8.12 ; le `tournament-service` publie `TournoiImporte` (`LPUSH`), l'entraîneur le consomme (`BLMOVE`, liste `evenements:en-cours` pour reprendre un lot interrompu) et réentraîne une fois par lot ; import réussi même sans Redis | schémas 1 et 2, flux (c) de la section 2, `services/tournament-service/app/events.py` et `app/entraineur.py`, `tests/test_events.py`, figure 16 (30 tournois importés, un entraînement ; panne de Redis), figure 5 (accès à Redis) |
 | 16 | Une base de données | MySQL 8.4, PVC `mysql-data`, un schéma et un compte par service, migrations numérotées | figure 1 (PVC `Bound`), schéma 4 (ci-dessous), `services/*/migrations/` |
 | 18 | Sécurité | RBAC, NetworkPolicy, HTTPS, Pod Security `restricted`, non-root, Trivy, jeton interne, limite de débit, Docker Hub sécurisé ; mTLS non fait (section 2) | figures 3, 4 et 5, `k8s/rbac.yaml`, `k8s/network-policies.yaml` |
-| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 sur la version 1.0.1 | figures 7, 8 et 9, `infra/gke/` |
+| 20 | Cloud | GKE créé par Terraform, mêmes manifestes, smoke test 27/27 | figures 7, 8 et 9, `infra/gke/` |
 | Bonus | gRPC | `TournamentImporter.Import` du scraper vers le `tournament-service`, contrat proto3 | figure 8 (Job du scraper terminé), figure 5 (port 50051 fermé au frontend), `tests/test_grpc.py` des deux services |
 
 Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés étrangères en trait plein, références logiques sans clé étrangère en pointillé rouge, clés étrangères vers les tables de référence (regroupées) en pointillé gris.
 
 ![Schéma 4 : modèle de données](schemas/4-donnees.png)
 
+*Schéma 4 : modèle de données*
+
 ## 12. Labs Google
 
-Captures individuelles du profil de chaque membre (colonne MLSD) et rapports sur les deux derniers labs : joints au PDF.
+Captures individuelles du profil de chaque membre (colonne MLSD) : jointes au PDF.
