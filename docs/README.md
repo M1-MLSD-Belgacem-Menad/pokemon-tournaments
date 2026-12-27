@@ -13,4 +13,4 @@ Ce dossier contient les documents de conception, de suivi et de rendu. Le mode d
 | [06-plan-par-etapes.md](06-plan-par-etapes.md) | Plan d'origine en étapes, avec résultat attendu et critère de réussite |
 | [07-apprentissage.md](07-apprentissage.md) | Winrates fiables, suggestions, modèle de matchs, archétypes : méthode, résultats, limites |
 | [08-evenements.md](08-evenements.md) | Événements Redis entre le tournament-service et l'entraîneur (palier 15) : contrat, lots, pannes, commandes de test |
-| [rapport/rapport.md](rapport/rapport.md) | Mini rapport du rendu : paliers, architecture, captures d'écran (images dans `rapport/`) |
+| [rapport/rapport.md](rapport/rapport.md) ([PDF](rapport/rapport.pdf)) | Mini rapport du rendu : paliers, architecture, captures d'écran (images dans `rapport/`) |
