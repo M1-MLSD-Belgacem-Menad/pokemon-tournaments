@@ -261,4 +261,4 @@ Modèle de données (schéma 4) : tables de `tournament_db` et `user_db`, clés 
 
 ## 12. Labs Google
 
-Captures individuelles du profil de chaque membre (colonne MLSD) et rapports sur les deux derniers labs : joints au PDF.
+Captures individuelles du profil de chaque membre (colonne MLSD) : jointes au PDF.
