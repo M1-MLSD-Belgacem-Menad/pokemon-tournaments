@@ -20,12 +20,19 @@ besoin() { # besoin <commande>... : arrête avec un message clair si un outil ma
   for outil in "$@"; do
     command -v "$outil" >/dev/null || { echo "« $outil » est introuvable : l'installer d'abord (voir le README)." >&2; exit 1; }
   done
-  docker info >/dev/null 2>&1 || { echo "Docker ne répond pas : lancer Docker Desktop (ou le service docker)." >&2; exit 1; }
+  docker info >/dev/null 2>&1 || { echo "Docker ne répond pas : lancer Docker Desktop (ou le service docker). Sous Windows, utiliser Git Bash." >&2; exit 1; }
 }
 
 # .env : mots de passe et clés aléatoires (lettres et chiffres), seulement s'il n'existe pas.
+# creer_env <volume Docker des données> : MySQL garde les mots de passe de sa première création, un nouveau .env
+# ne marcherait pas avec un ancien volume.
 creer_env() {
   [ -f .env ] && return
+  if docker volume inspect "$1" >/dev/null 2>&1; then
+    echo "Pas de .env ici, mais les données d'une démo précédente existent (volume $1) avec d'autres mots de passe." >&2
+    echo "Remettre l'ancien .env, ou tout supprimer avec ./demo.sh stop, puis relancer." >&2
+    exit 1
+  fi
   echo "Création de .env (valeurs aléatoires)"
   cat > .env <<EOF
 MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)
@@ -80,34 +87,56 @@ logs_compose() { dc logs --no-log-prefix entraineur; }
 redis_k8s() { kubectl -n pokemon exec deploy/redis -- redis-cli "$@"; }
 logs_k8s() { kubectl -n pokemon logs deploy/entraineur; }
 
+# bilan_import <code de sortie du scraper> <logs> : si une partie des tournois est passée (coupure réseau, limite
+# de Limitless...), la démo continue avec ceux-là ; sinon elle s'arrête.
+bilan_import() {
+  [ "$1" = 0 ] && return
+  if ! grep -qE '\([^ ]+\) : (importé|déjà)' <<<"$2"; then
+    echo "Le scraper a échoué, aucun tournoi importé : vérifier la connexion, puis relancer." >&2
+    exit 1
+  fi
+  echo "Import incomplet ($(grep -c '^échec' <<<"$2" || true) échec(s) ci-dessus), la démo continue. Pour réessayer : ./demo.sh plus" >&2
+}
+
+import_compose() {
+  local f logs code=0
+  f=$(mktemp)
+  dc run --rm -T scraper 2>&1 | tee "$f" || code=$?
+  logs=$(cat "$f"); rm -f "$f"
+  bilan_import "$code" "$logs"
+}
+
 compose() {
   besoin docker openssl
-  creer_env
+  creer_env "${PROJET}_mysql-data"
   echo "== Démarrage (images $VERSION)"
   dc up -d --wait
   echo "== Import des tournois (scraper)"
-  dc run --rm scraper
+  import_compose
   attendre_entrainement redis_compose -- logs_compose
   echo
   echo "Prêt : http://localhost:8080   (plus de tournois : ./demo.sh plus ; arrêt : ./demo.sh stop)"
 }
 
-# Lance un Job à partir d'un CronJob (le scraper), attend sa fin (réussite ou échec) et affiche la fin de ses logs.
+# Lance un Job à partir d'un CronJob (le scraper), attend sa fin (réussite ou échec) et affiche ses échecs et la fin de ses logs.
 # job <cronjob> [VAR=valeur...] : variables d'environnement changées pour ce Job seulement.
 job() {
-  local cj=$1 j="job/$1-manuel"
+  local cj=$1 j="job/$1-manuel" logs code=0
   shift
   kubectl -n pokemon delete "$j" --ignore-not-found
   kubectl -n pokemon create job --from="cronjob/$cj" "$cj-manuel" --dry-run=client -o yaml \
     | if [ $# -gt 0 ]; then kubectl set env --local -f - -o yaml "$@"; else cat; fi | kubectl apply -f -
   until [ -n "$(kubectl -n pokemon get "$j" -o jsonpath='{.status.succeeded}{.status.failed}')" ]; do sleep 5; done
-  kubectl -n pokemon logs "$j" | tail -3
-  [ "$(kubectl -n pokemon get "$j" -o jsonpath='{.status.succeeded}')" = 1 ] || { echo "$cj a échoué" >&2; exit 1; }
+  logs=$(kubectl -n pokemon logs "$j")
+  grep '^échec' <<<"$logs" || true
+  grep -v '^échec' <<<"$logs" | tail -3 || true
+  [ "$(kubectl -n pokemon get "$j" -o jsonpath='{.status.succeeded}')" = 1 ] || code=1
+  bilan_import "$code" "$logs"
 }
 
 minikube_() {
   besoin docker openssl minikube kubectl curl
-  creer_env
+  creer_env "$PROFIL"
   echo "== Cluster minikube « $PROFIL » (kubectl le vise ensuite)"
   minikube start -p "$PROFIL" --cni=calico --memory=4096
   minikube -p "$PROFIL" addons enable ingress
@@ -152,7 +181,7 @@ plus() {
   besoin docker
   if [ -n "$(docker compose -p "$PROJET" ps -q 2>/dev/null)" ]; then
     echo "== Import des $n derniers tournois (Compose)"
-    SCRAPE_LIMIT=$n dc run --rm scraper
+    SCRAPE_LIMIT=$n import_compose
     attendre_entrainement redis_compose -- logs_compose
   elif command -v minikube >/dev/null && minikube -p "$PROFIL" status >/dev/null 2>&1; then
     kubectl config use-context "$PROFIL" >/dev/null
@@ -168,7 +197,9 @@ plus() {
 }
 
 stop() {
-  docker compose -p "$PROJET" down -v 2>/dev/null || true
+  # Sans .env, valeurs factices : Compose exige ces variables même pour tout supprimer.
+  [ -f .env ] || export INTERNAL_TOKEN=x JWT_SECRET=x MYSQL_ROOT_PASSWORD=x TOURNAMENT_DB_PASSWORD=x TOURNAMENT_DB_USER=x USER_DB_PASSWORD=x USER_DB_USER=x
+  docker compose -p "$PROJET" down -v
   if command -v minikube >/dev/null; then minikube delete -p "$PROFIL"; fi
 }
 
