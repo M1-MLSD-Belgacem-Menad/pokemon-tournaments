@@ -179,7 +179,7 @@ Choix de Menad (14 oct.) : les deux. gRPC fait (`TournamentImporter.Import`, tes
 
 ## Étape 13 : rendu (S9, puis marge jusqu'au 3 janv.)
 
-- Mini rapport dans `docs/rapport/` (captures prises à chaque palier depuis l'étape 5), captures et rapports des labs Google (colonne MLSD), PDF unique, envoi par mail.
+- Mini rapport dans `docs/rapport/` (captures prises à chaque palier depuis l'étape 5), captures des labs Google (colonne MLSD), PDF unique, envoi par mail.
 - Passer `docs/05-checklist-conformite.md` ligne par ligne, clone propre « comme le correcteur ».
 
 **Critère de réussite** : toutes les cases de `docs/05` cochées, tag et Release **`v1.0.0`**, PDF envoyé avant le 3 janvier 2027.
